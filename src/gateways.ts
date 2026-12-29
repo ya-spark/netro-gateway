@@ -110,12 +110,13 @@ export class Gateways {
       }),
     );
     const all = listed.flat();
-    const named = unique(all, [
-      ({ name }) => plain(name, 40) || 'tool',
-      ({ name, gateway }) => `${plain(gateway.name, 20) || 'gateway'}_${plain(name, 40)}`,
-      ({ name, gateway, service }) =>
-        `${plain(gateway.name, 11) || 'gateway'}_${plain(service.id, 11)}_${plain(name, 40)}`,
-    ]);
+    const named = toolNames(
+      all.map(({ name, gateway, service }) => ({
+        tool: name,
+        serviceId: service.id,
+        gateway: gateway.name,
+      })),
+    );
     return all.flatMap(({ tool, service, accountId }, at) =>
       tool
         ? [
@@ -237,6 +238,19 @@ const said = (error: unknown) => (error instanceof Error ? error.message : Strin
 const end = async ({ connection }: Open) => {
   await connection.then((one) => one.close()).catch(() => {});
 };
+
+/**
+ * Short names for tools, in the same order. Give it also the tools of a service that does not work
+ * now, so that their names stay taken.
+ */
+export function toolNames(tools: { tool: string; serviceId: string; gateway: string }[]): string[] {
+  return unique(tools, [
+    ({ tool }) => plain(tool, 40) || 'tool',
+    ({ tool, gateway }) => `${plain(gateway, 20) || 'gateway'}_${plain(tool, 40)}`,
+    ({ tool, gateway, serviceId }) =>
+      `${plain(gateway, 11) || 'gateway'}_${plain(serviceId, 11)}_${plain(tool, 40)}`,
+  ]);
+}
 
 /** Gives each item the first of these names that no other item has, and else a number. */
 function unique<T>(items: T[], ways: ((item: T) => string)[]): string[] {

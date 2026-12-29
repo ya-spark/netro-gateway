@@ -52,6 +52,9 @@ describe.each(['modern', 'older'] as const)('a web server with %s rules', (kind)
       message: 'It broke.',
     });
     await expect(mail.call('nothing', {})).rejects.toMatchObject({ code: 'not_found' });
+    await mail.check();
+    await open[0]!.close();
+    await expect(mail.check()).rejects.toMatchObject({ code: 'unavailable' });
   });
 
   test('a question goes to the person, and only a yes does it', async () => {

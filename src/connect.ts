@@ -57,6 +57,8 @@ export interface CallOptions {
 export interface Connection {
   tools(): Promise<Tool[]>;
   call(tool: string, input: Json, options?: CallOptions): Promise<Json>;
+  /** Fails if the server no longer answers. */
+  check(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -303,6 +305,13 @@ export async function connect(service: Service, options: ConnectOptions = {}): P
       return result.content.every(({ type }) => type === 'text')
         ? text.join('\n')
         : (result.content as unknown as Json);
+    },
+    async check() {
+      await run((signal) =>
+        client.getProtocolEra() === 'modern'
+          ? client.discover({ signal, timeout: longest })
+          : client.ping({ signal, timeout: longest }),
+      );
     },
     async close() {
       closing = true;
