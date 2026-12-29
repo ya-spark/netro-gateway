@@ -284,8 +284,11 @@ export async function connect(service: Service, options: ConnectOptions = {}): P
     const listed = await run((signal) =>
       client.listTools(undefined, { signal, timeout: longest, cacheMode: 'refresh' }),
     );
-    known = new Set(listed.tools.map(({ name }) => name));
-    return listed.tools.map(({ name, description, inputSchema }): Tool => {
+    const offered = listed.tools.filter(
+      ({ name }) => !service.onlyThese || Object.hasOwn(service.tools ?? {}, name),
+    );
+    known = new Set(offered.map(({ name }) => name));
+    return offered.map(({ name, description, inputSchema }): Tool => {
       const facts = service.tools && Object.hasOwn(service.tools, name) && service.tools[name];
       return {
         name,

@@ -118,6 +118,12 @@ test('a server can be signed in to with only its address', async () => {
   expect(asked).toHaveLength(1);
 });
 
+test('a service can ask for less than the server names', async () => {
+  service = { ...service, signIn: { ask: true, scopes: ['read'] } };
+  const { url } = await signIns.start('mine', redirect);
+  expect(new URL(url).searchParams.get('scope')).toBe('read offline_access');
+});
+
 test('a server that starts to name another sign-in service gets none of the old keys', async () => {
   const { state } = await signIns.start('mine', redirect);
   const { accountId } = await signIns.finish(state, 'code');

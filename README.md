@@ -29,6 +29,14 @@ await gateways.call(tools[0], { text: 'Hello' }, { ask });
 
 Other AI apps can use a gateway through `offer`, which answers web requests as an MCP server. Each app has a key from `AppKeys`. The product decides whether to listen at all.
 
+## Add another gateway
+
+Someone else's gateway, such as n8n, can be used beside ours. Each person has their own address for it, so it is described and not connected here.
+
+1. Describe it in `src/known`, like [`n8n.ts`](src/known/n8n.ts): its name, an example address, and the ways into it. For each way, list the tools to offer and what each one does.
+2. Add it to `otherGateways` in [`src/known/index.ts`](src/known/index.ts). The tests check it.
+3. Products show everything in that list, so they need no code for it. They only take the new version of this package. NetroBot can also show steps for it, from a section with its name in `docs/keys.md`.
+
 ## Work on it
 
 You need Node.js 24 or newer.

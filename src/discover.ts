@@ -54,7 +54,7 @@ function check(address: string | URL, local: boolean): void {
 }
 
 /** Asks a server where to sign in, as the MCP rules describe. */
-export async function findPlace(server: string): Promise<Place> {
+export async function findPlace(server: string, wanted?: string[]): Promise<Place> {
   const fetchFn = guarded(server);
   return plainly(async () => {
     const answer = await fetchFn(server, {
@@ -83,7 +83,7 @@ export async function findPlace(server: string): Promise<Place> {
       throw new GatewayFailure('not_allowed', 'The sign-in it names is for another server.');
     }
     const scopes = new Set(
-      scope?.split(' ') ?? found.resourceMetadata?.scopes_supported ?? ([] as string[]),
+      wanted ?? scope?.split(' ') ?? found.resourceMetadata?.scopes_supported ?? ([] as string[]),
     );
     // Without it, some services sign the person out after an hour.
     if (metadata.scopes_supported?.includes('offline_access')) scopes.add('offline_access');
