@@ -1,0 +1,39 @@
+# Queue
+
+The work for Netro Gateway, in order. Take the first queued item whose needs are done. The [plan](docs/PLAN.md) has the reasons.
+
+- **Repo** says where the code goes.
+- **Numbers** start with G, so they never mix with the other queues. They never change, so a new item gets the next free number.
+- **Status** is one of: Queued, In progress, In review, Done.
+
+## 1. The same as today, in its own repo
+
+Everything the Gateways page does now, as a library any product can use.
+
+| Item | What it adds | Repo | Needs | Status |
+| --- | --- | --- | --- | --- |
+| [G01 Project skeleton](docs/specs/G01-project-skeleton.md) | One package, with checks on Windows and Linux | netro-gateway | None | Queued |
+| [G02 Services and connections](docs/specs/G02-services-and-connections.md) | Describe a service, connect to its MCP server and use its tools | netro-gateway | G01 | Queued |
+| [G03 Signing in](docs/specs/G03-signing-in.md) | Accounts with a pasted key, or through the service's own sign-in page | netro-gateway | G02 | Queued |
+| [G04 Gateways](docs/specs/G04-gateways.md) | Groups of tools, each with its own accounts | netro-gateway | G03 | Queued |
+
+## 2. What products need next
+
+| Item | What it adds | Repo | Needs | Status |
+| --- | --- | --- | --- | --- |
+| [G05 Questions from a service](docs/specs/G05-questions-from-a-service.md) | Passes on a question such as "Send this email?", and the person's answer | netro-gateway | G02 | Queued |
+| [G06 Google](docs/specs/G06-google.md) | Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks and Contacts, checked against the real servers | netro-gateway | G02 | Queued |
+| [G07 GitHub](docs/specs/G07-github.md) | Issues, pull requests and code. Netro Code needs it for C15 | netro-gateway | G03 | Queued |
+| [G08 The runtime uses it](docs/specs/G08-the-runtime-uses-it.md) | The runtime's own copy is removed | netro-runtime | G04, G05 | Queued |
+| G09 New services in NetroBot | The Gateways page offers the services from this repo | netrobot | G06, G08 | Queued |
+
+## 3. Easier and more open
+
+| Item | What it adds | Repo | Needs | Status |
+| --- | --- | --- | --- | --- |
+| [G10 Sign in to any server](docs/specs/G10-sign-in-to-any-server.md) | An MCP server you add yourself can open its own sign-in page, with nothing to set up first | netro-gateway | G03 | Queued |
+| [G11 For other AI apps](docs/specs/G11-for-other-ai-apps.md) | Another app can use a gateway with its own key, for reading only at first | netro-gateway | G04 | Queued |
+
+## Later
+
+Slack, Notion and other services, an app address so that services recognise Netro, files and prompts from MCP servers as well as tools, and sharing a described service with the community.
