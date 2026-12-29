@@ -20,15 +20,16 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "check": "npm run build && npm run lint && npm test",
-    "check-services": "npm run build && node scripts/check-services.mjs"
+    "check-services": "npm run build && node scripts/check-services.mjs",
+    "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@modelcontextprotocol/server": "^2.6.0",
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
