@@ -19,9 +19,10 @@
     "lint": "tsc && eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "check": "npm run build && npm run lint && npm test",
+    "check": "npm run build && npm run check-names && npm run lint && npm test",
     "check-services": "npm run build && node scripts/check-services.mjs",
-    "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build"
+    "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build && npm run check-names",
+    "check-names": "node scripts/check-names.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
