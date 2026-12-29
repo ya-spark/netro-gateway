@@ -107,9 +107,11 @@ export class SignIns {
     return this.add(serviceId, { [signIn.key.name]: `${signIn.key.prefix ?? ''}${key}` });
   }
 
-  /** Adds an account made of headers or environment variables, for a server the person added. */
+  /**
+   * Adds an account made of headers or environment variables, for a server the person added. The
+   * service may come later.
+   */
   async add(serviceId: string, values: Record<string, string>): Promise<string> {
-    this.service(serviceId);
     return this.save(serviceId, values);
   }
 
@@ -377,14 +379,25 @@ export class SignIns {
     return saved === undefined ? undefined : (JSON.parse(saved) as Record<string, string> | Tokens);
   }
 
-  /** The service's own key file first, then the one it shares. */
+  /**
+   * The service's own key file first, then the one it shares. It may have been saved for one
+   * service before there were others to share it with.
+   */
   private async client(serviceId: string): Promise<Client | undefined> {
     const { client: shared } = this.oauth(serviceId);
-    const { keep } = this.options;
-    const saved =
-      (await keep.get(serviceId, clientName)) ??
-      (shared === undefined ? undefined : await keep.get(shared, clientName));
-    return saved === undefined ? undefined : (JSON.parse(saved) as Client);
+    const { keep, services } = this.options;
+    const places = [serviceId];
+    if (shared !== undefined) {
+      places.push(shared);
+      for (const { id, signIn } of services()) {
+        if (signIn && 'oauth' in signIn && signIn.oauth.client === shared) places.push(id);
+      }
+    }
+    for (const place of places) {
+      const saved = await keep.get(place, clientName);
+      if (saved !== undefined) return JSON.parse(saved) as Client;
+    }
+    return undefined;
   }
 
   private async needClient(serviceId: string): Promise<Client> {
