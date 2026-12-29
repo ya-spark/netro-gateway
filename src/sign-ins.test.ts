@@ -163,5 +163,7 @@ test('what NetroBot saved before can still be used', async () => {
   await keep.set('code', 'signin:2', '{"TAVILY_API_KEY":"k"}');
   expect(await signIns.credentials('mail', '1')).toEqual({ Authorization: 'Bearer access-1' });
   expect(asked[0]).toMatchObject({ client_id: 'old-app', refresh_token: 'r' });
+  // The others can use it too, until they get one of their own.
+  expect(await signIns.hasClient('calendar')).toBe(true);
   expect(await signIns.credentials('code', '2')).toEqual({ TAVILY_API_KEY: 'k' });
 });
