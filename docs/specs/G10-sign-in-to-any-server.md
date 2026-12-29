@@ -13,5 +13,11 @@ An MCP server you add yourself can open its own sign-in page, with nothing to se
 
 ## Done when
 
-- [ ] A server that needs a sign-in can be added by its address alone.
-- [ ] If a server starts pointing to another sign-in service, the old keys are not sent there.
+- [x] A server that needs a sign-in can be added by its address alone.
+- [x] If a server starts pointing to another sign-in service, the old keys are not sent there.
+
+## Decided while building
+
+- Each account remembers which sign-in service gave it, and is only ever renewed there.
+- A server chooses which addresses we ask next. They must be secure ones on the web. Only a server on this computer can lead to another address on it.
+- Tested with small servers made for the tests, and not yet with a real one.

@@ -79,7 +79,14 @@ const service = z.strictObject({
     }),
     z.strictObject({ command: text, args: z.array(z.string()).optional() }),
   ]),
-  signIn: z.union([z.strictObject({ oauth }), z.strictObject({ key })]).optional(),
+  signIn: z
+    .union([
+      z.strictObject({ oauth }),
+      z.strictObject({ key }),
+      /** The server itself says where to sign in. For one on the web that a person adds. */
+      z.strictObject({ ask: z.literal(true) }),
+    ])
+    .optional(),
   /**
    * What each tool does. Only what we checked ourselves, or what the person said, belongs here,
    * and never what the server says about itself.

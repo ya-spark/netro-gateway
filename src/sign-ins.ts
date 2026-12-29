@@ -1,4 +1,13 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import {
+  type App,
+  cancel,
+  findPlace,
+  getTokens,
+  openPlace,
+  type Place,
+  register,
+} from './discover.js';
 import { GatewayFailure } from './failure.js';
 import type { Service } from './services.js';
 
@@ -33,6 +42,8 @@ export interface SignInsOptions {
   keep: Keep;
   /** Every service there is now. */
   services: () => Service[];
+  /** What a sign-in page calls the product. */
+  name?: string;
 }
 
 type OAuth = Extract<NonNullable<Service['signIn']>, { oauth: unknown }>['oauth'];
@@ -42,8 +53,16 @@ interface Client {
   secret: string;
 }
 
+interface Via {
+  server: string;
+  place: Place;
+  app: App;
+}
+
 interface Tokens {
   oauth: { refresh?: string; access: string; expires?: number };
+  /** For a server that said itself where to sign in. */
+  via?: Via;
 }
 
 interface Pending {
@@ -51,10 +70,12 @@ interface Pending {
   verifier: string;
   redirectUri: string;
   until: number;
+  via?: Via;
 }
 
 const accountName = (id: string) => `signin:${id}`;
 const clientName = 'client';
+const appName = 'app';
 /** How long a person has to finish signing in. */
 const signInTime = 10 * 60 * 1000;
 
@@ -123,16 +144,36 @@ export class SignIns {
     if (place !== serviceId) await this.options.keep.delete(serviceId, clientName);
   }
 
+  /** Takes an app that a person made by hand, for a server that does not make one by itself. */
+  async setApp(serviceId: string, id: string, secret?: string): Promise<void> {
+    const server = this.asks(serviceId);
+    if (server === undefined) {
+      throw new GatewayFailure('invalid', 'This service does not take an app.');
+    }
+    const { issuer } = await findPlace(server);
+    const app = { client_id: id.trim(), ...(secret?.trim() && { client_secret: secret.trim() }) };
+    await this.options.keep.set(serviceId, appName, JSON.stringify({ ...app, issuer }));
+  }
+
   /** The service's sign-in page, which sends the person back to `redirectUri`. */
   async start(serviceId: string, redirectUri: string): Promise<{ url: string; state: string }> {
-    const spec = this.oauth(serviceId);
-    const client = await this.needClient(serviceId);
     const state = randomBytes(24).toString('base64url');
-    const verifier = randomBytes(48).toString('base64url');
     for (const [key, { until }] of this.pending) {
       if (until < Date.now()) this.pending.delete(key);
     }
-    this.pending.set(state, { serviceId, verifier, redirectUri, until: Date.now() + signInTime });
+    const started = { serviceId, redirectUri, until: Date.now() + signInTime };
+    const server = this.asks(serviceId);
+    if (server !== undefined) {
+      const place = await findPlace(server);
+      const app = await this.app(serviceId, server, place, redirectUri);
+      const { url, verifier } = await openPlace(server, place, app, redirectUri, state);
+      this.pending.set(state, { ...started, verifier, via: { server, place, app } });
+      return { url, state };
+    }
+    const spec = this.oauth(serviceId);
+    const client = await this.needClient(serviceId);
+    const verifier = randomBytes(48).toString('base64url');
+    this.pending.set(state, { ...started, verifier });
     const url = new URL(spec.authorizeUrl);
     const query = {
       ...spec.params,
@@ -148,14 +189,26 @@ export class SignIns {
     return { url: url.href, state };
   }
 
-  /** Takes the answer of the sign-in page. Only one that was started here counts, and only once. */
-  async finish(state: string, code: string): Promise<{ serviceId: string; accountId: string }> {
+  /**
+   * Takes the answer of the sign-in page. Only one that was started here counts, and only once.
+   * `iss` is there if the page sent it back, and says which sign-in service answered.
+   */
+  async finish(
+    state: string,
+    code: string,
+    iss?: string,
+  ): Promise<{ serviceId: string; accountId: string }> {
     const pending = this.pending.get(state);
     this.pending.delete(state);
     if (!pending || pending.until < Date.now()) {
       throw new GatewayFailure('not_allowed', 'This sign-in ran out. Start it again.');
     }
-    const { serviceId, verifier, redirectUri } = pending;
+    const { serviceId, verifier, redirectUri, via } = pending;
+    if (via) {
+      const by = { code, verifier, redirectUri, ...(iss !== undefined && { iss }) };
+      const { oauth } = toKeep(await getTokens(via.server, via.place, via.app, by));
+      return { serviceId, accountId: await this.save(serviceId, { oauth, via }) };
+    }
     const { oauth } = await this.token(serviceId, {
       grant_type: 'authorization_code',
       code,
@@ -183,7 +236,7 @@ export class SignIns {
     const old = kept.oauth.expires !== undefined && kept.oauth.expires < Date.now() + 60_000;
     const { oauth } =
       (old || renew) && kept.oauth.refresh !== undefined
-        ? await this.renew(serviceId, accountId, kept.oauth.refresh)
+        ? await this.renew(serviceId, accountId, kept.oauth.refresh, kept.via)
         : kept;
     return { Authorization: `Bearer ${oauth.access}` };
   }
@@ -193,8 +246,13 @@ export class SignIns {
     const kept = await this.read(serviceId, accountId);
     await this.options.keep.delete(serviceId, accountName(accountId));
     if (kept === undefined || !isTokens(kept)) return;
-    const spec = this.oauth(serviceId);
     const token = kept.oauth.refresh ?? kept.oauth.access;
+    if (kept.via) {
+      const { server, place, app } = kept.via;
+      await cancel(server, place, app, token).catch(() => undefined);
+      return;
+    }
+    const spec = this.oauth(serviceId);
     if (!spec.revokeUrl) return;
     // Cancelling one ends every other sign-in of the same person with the same key file, so only
     // the last one is.
@@ -213,7 +271,12 @@ export class SignIns {
   }
 
   /** Two calls at once must not both use the old key, because some services take it only once. */
-  private renew(serviceId: string, accountId: string, refresh: string): Promise<Tokens> {
+  private renew(
+    serviceId: string,
+    accountId: string,
+    refresh: string,
+    via: Via | undefined,
+  ): Promise<Tokens> {
     const key = `${serviceId} ${accountId}`;
     let renewed = this.renewing.get(key);
     if (!renewed) {
@@ -221,11 +284,10 @@ export class SignIns {
         // Another call may just have finished doing it.
         const now = await this.read(serviceId, accountId);
         if (now && isTokens(now) && now.oauth.refresh !== refresh) return now;
-        const answer = await this.token(serviceId, {
-          grant_type: 'refresh_token',
-          refresh_token: refresh,
-        });
-        const tokens = { oauth: { refresh, ...answer.oauth } };
+        const answer = via
+          ? toKeep(await getTokens(via.server, via.place, via.app, { refresh }))
+          : await this.token(serviceId, { grant_type: 'refresh_token', refresh_token: refresh });
+        const tokens = { oauth: { refresh, ...answer.oauth }, ...(via && { via }) };
         // It may have been disconnected meanwhile.
         if (await this.read(serviceId, accountId)) {
           const { keep } = this.options;
@@ -267,14 +329,41 @@ export class SignIns {
     if (!response.ok || typeof answer.access_token !== 'string') {
       throw new GatewayFailure('not_allowed', `${name} is no longer signed in. Connect it again.`);
     }
-    const lasts = Number(answer.expires_in);
-    return {
-      oauth: {
-        access: answer.access_token,
-        ...(typeof answer.refresh_token === 'string' && { refresh: answer.refresh_token }),
-        ...(lasts > 0 && { expires: Date.now() + lasts * 1000 }),
-      },
-    };
+    return toKeep({ ...answer, access_token: answer.access_token });
+  }
+
+  /** The address of a server that says itself where to sign in. */
+  private asks(serviceId: string): string | undefined {
+    const { server, signIn } = this.service(serviceId);
+    return signIn && 'ask' in signIn && 'url' in server ? server.url : undefined;
+  }
+
+  /** Our app at a sign-in service. It is never used at another one. */
+  private async app(
+    serviceId: string,
+    server: string,
+    place: Place,
+    redirectUri: string,
+  ): Promise<App> {
+    const { keep, name = 'Netro' } = this.options;
+    const saved = await keep.get(serviceId, appName);
+    if (saved) {
+      const known = JSON.parse(saved) as App & { issuer: string; redirect?: string };
+      const { issuer, redirect, ...app } = known;
+      // One made by hand has no redirect here, and stays as it is.
+      const fits = redirect === undefined || redirect === redirectUri;
+      if (issuer === place.issuer && fits) return app;
+    }
+    const made = await register(server, place, name, redirectUri);
+    if (!made) {
+      throw new GatewayFailure(
+        'invalid',
+        `Make an app at ${place.issuer} first, with the address ${redirectUri}, and add it here.`,
+      );
+    }
+    const record = { ...made, issuer: place.issuer, redirect: redirectUri };
+    await keep.set(serviceId, appName, JSON.stringify(record));
+    return made;
   }
 
   private async save(serviceId: string, values: Record<string, string> | Tokens): Promise<string> {
@@ -321,6 +410,21 @@ export class SignIns {
 
 const isTokens = (kept: Record<string, string> | Tokens): kept is Tokens =>
   typeof kept.oauth === 'object';
+
+function toKeep(answer: {
+  access_token: string;
+  refresh_token?: unknown;
+  expires_in?: unknown;
+}): Tokens {
+  const lasts = Number(answer.expires_in);
+  return {
+    oauth: {
+      access: answer.access_token,
+      ...(typeof answer.refresh_token === 'string' && { refresh: answer.refresh_token }),
+      ...(lasts > 0 && { expires: Date.now() + lasts * 1000 }),
+    },
+  };
+}
 
 function parsed(text: string): unknown {
   try {
