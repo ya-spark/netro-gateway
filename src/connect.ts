@@ -211,10 +211,19 @@ export async function connect(service: Service, options: ConnectOptions = {}): P
     };
     resume();
     if (given.tool !== undefined) calls.add(running);
+    // The library does not stop for the signal while it looks for the rules a server follows.
+    const stopped = new Promise<never>((_resolve, reject) => {
+      const stop = () => reject(signal.reason);
+      if (signal.aborted) stop();
+      else signal.addEventListener('abort', stop, { once: true });
+    });
     try {
-      return await (given.tool === undefined
-        ? current.exit(() => work(signal))
-        : current.run(running, () => work(signal)));
+      return await Promise.race([
+        stopped,
+        given.tool === undefined
+          ? current.exit(() => work(signal))
+          : current.run(running, () => work(signal)),
+      ]);
     } catch (error) {
       if (signal.aborted && given.tool !== undefined) leftOpen = true;
       if (given.signal?.aborted) throw given.signal.reason;

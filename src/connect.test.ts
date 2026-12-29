@@ -203,7 +203,7 @@ describe('a command', () => {
   });
 });
 
-test('connecting can be given up', async () => {
+test('connecting can be given up, and has a time limit', async () => {
   const web = await serve(() => new Promise(() => {}));
   const stop = new AbortController();
   const waiting = connect(
@@ -212,5 +212,11 @@ test('connecting can be given up', async () => {
   );
   stop.abort(new Error('Not needed any more.'));
   await expect(waiting).rejects.toThrow('Not needed any more.');
+  await expect(
+    connect(
+      { id: 'slow', name: 'Slow', description: 'Slow', server: { url: web.url } },
+      { timeout: 50 },
+    ),
+  ).rejects.toThrow('took too long');
   await web.close();
 });
