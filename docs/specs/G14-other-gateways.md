@@ -19,6 +19,6 @@ Building workflows from a chat, and starting NetroBot from an n8n workflow.
 
 ## Done when
 
-- [ ] An agent runs a workflow of a real n8n and uses a tool of our own gateway in the same task.
-- [ ] Signing in through n8n's own page works, and asks for only what is needed.
-- [ ] A test adds another gateway with a description alone.
+- [x] An agent runs a workflow of a real n8n and uses a tool of our own gateway in the same task.
+- [x] Signing in through n8n's own page works, and asks for only what is needed.
+- [x] A test adds another gateway with a description alone.
