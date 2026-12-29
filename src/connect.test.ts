@@ -202,3 +202,15 @@ describe('a command', () => {
     expect(await Promise.all(both)).toContain('cancel');
   });
 });
+
+test('connecting can be given up', async () => {
+  const web = await serve(() => new Promise(() => {}));
+  const stop = new AbortController();
+  const waiting = connect(
+    { id: 'slow', name: 'Slow', description: 'Slow', server: { url: web.url } },
+    { signal: stop.signal },
+  );
+  stop.abort(new Error('Not needed any more.'));
+  await expect(waiting).rejects.toThrow('Not needed any more.');
+  await web.close();
+});

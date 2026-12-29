@@ -47,6 +47,8 @@ export interface ConnectOptions {
   onClose?: () => void;
   /** Milliseconds for one call, not counting the time a person takes to answer. */
   timeout?: number;
+  /** Gives up on connecting. Once connected, use `close`. */
+  signal?: AbortSignal;
 }
 
 export interface CallOptions {
@@ -237,26 +239,29 @@ export async function connect(service: Service, options: ConnectOptions = {}): P
 
   let closing = false;
   try {
-    await run(async (signal) => {
-      if (isWeb) {
-        const url = options.questions ? server.url : (server.urlWithoutQuestions ?? server.url);
-        await client.connect(new StreamableHTTPClientTransport(new URL(url), { fetch: send }), {
-          signal,
-          timeout: longest,
+    await run(
+      async (signal) => {
+        if (isWeb) {
+          const url = options.questions ? server.url : (server.urlWithoutQuestions ?? server.url);
+          await client.connect(new StreamableHTTPClientTransport(new URL(url), { fetch: send }), {
+            signal,
+            timeout: longest,
+          });
+          return;
+        }
+        const transport = new StdioClientTransport({
+          // The same Node that runs the product, whether or not "node" can be found by name.
+          command: server.command === 'node' ? process.execPath : server.command,
+          args: server.args ?? [],
+          ...(options.folder !== undefined && { cwd: options.folder }),
+          env: { ...plainEnvironment(), ...(await credentials(false)) },
+          stderr: 'pipe',
         });
-        return;
-      }
-      const transport = new StdioClientTransport({
-        // The same Node that runs the product, whether or not "node" can be found by name.
-        command: server.command === 'node' ? process.execPath : server.command,
-        args: server.args ?? [],
-        ...(options.folder !== undefined && { cwd: options.folder }),
-        env: { ...plainEnvironment(), ...(await credentials(false)) },
-        stderr: 'pipe',
-      });
-      transport.stderr?.on('data', (data: Buffer) => log(data.toString().trimEnd()));
-      await client.connect(transport, { signal, timeout: longest });
-    });
+        transport.stderr?.on('data', (data: Buffer) => log(data.toString().trimEnd()));
+        await client.connect(transport, { signal, timeout: longest });
+      },
+      options.signal && { signal: options.signal },
+    );
   } catch (error) {
     await client.close().catch(() => {});
     throw error;
