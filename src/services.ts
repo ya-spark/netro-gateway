@@ -28,6 +28,22 @@ const facts = z.strictObject({
   alone: z.enum(effects).optional(),
   /** Gives back what others wrote, who may have hidden instructions in it. */
   untrusted: z.boolean().optional(),
+  /** Which one of many things it is about, such as a workflow, so that a rule can be kept to it. */
+  about: z
+    .strictObject({
+      /** What such a thing is called, such as "workflow". */
+      kind: text,
+      /** The argument with its id. */
+      from: text,
+      /** How to find its name: a tool that only reads, and takes the id in the same argument. */
+      look: z.strictObject({
+        tool: text,
+        input: z.record(z.string(), z.json()).optional(),
+        /** Where the name is in what it gives back. */
+        at: names.min(1),
+      }),
+    })
+    .optional(),
   /** Which arguments say who something goes to, so that a rule can be kept to them. */
   recipients: z
     .strictObject({
@@ -115,21 +131,25 @@ export function readService(value: unknown): Service {
 
 /**
  * Who a call goes to, as far as its arguments say: `recipient` lists them. If the tool chooses
- * others itself, `message` is there too, and a rule about people cannot cover the call.
+ * others itself, `message` is there too, and a rule about people cannot cover the call. What the
+ * call is about is there under its kind, such as `workflow`.
  */
 export function targets(facts: ToolFacts | undefined, input: unknown): Record<string, string[]> {
   const spec = facts?.recipients;
-  if (!spec) return {};
   const given = (typeof input === 'object' && input !== null ? input : {}) as Record<
     string,
     unknown
   >;
+  const { about } = facts ?? {};
+  const id = about && given[about.from];
+  const thing = about && { [about.kind]: [typeof id === 'string' && id !== '' ? id : 'unknown'] };
+  if (!spec) return { ...thing };
   const isSet = (name: string) => {
     const value = given[name];
     return Array.isArray(value) ? value.length > 0 : Boolean(value);
   };
   const recipient = [...new Set(spec.from.flatMap((name) => people(given[name])))].sort();
-  const some = recipient.length > 0 && { recipient };
+  const some = { ...thing, ...(recipient.length > 0 && { recipient }) };
   const chosenByTool =
     // Someone is named in a way we cannot read.
     spec.from.some(
