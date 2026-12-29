@@ -7,5 +7,5 @@ An empty package that builds, with checks that run by themselves.
 
 ## Done when
 
-- [ ] `npm ci` and `npm run check` build it and run the lint rules and tests.
-- [ ] GitHub runs the same on Windows and Linux for every pull request.
+- [x] `npm ci` and `npm run check` build it and run the lint rules and tests.
+- [x] GitHub runs the same on Windows and Linux for every pull request.
