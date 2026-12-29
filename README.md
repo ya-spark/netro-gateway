@@ -27,6 +27,8 @@ await gateways.call(tools[0], { text: 'Hello' }, { ask });
 - `keep` stores the keys, and must encrypt them.
 - `ask` shows the person a question from the service, and gives back the answer.
 
+Other AI apps can use a gateway through `offer`, which answers web requests as an MCP server. Each app has a key from `AppKeys`. The product decides whether to listen at all.
+
 ## Work on it
 
 You need Node.js 24 or newer.
@@ -37,3 +39,5 @@ npm run check
 ```
 
 `npm run check-services` compares the services we describe in [`src/known`](src/known) with the real servers. It needs the internet, but no account.
+
+`npm pack` builds `netro-gateway-core-<version>.tgz`, which other Netro repos keep in `vendor/` while this repo is private.

@@ -32,7 +32,7 @@ Everything the Gateways page does now, as a library any product can use.
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
 | [G10 Sign in to any server](docs/specs/G10-sign-in-to-any-server.md) | An MCP server you add yourself can open its own sign-in page, with nothing to set up first | netro-gateway | G03 | Done |
-| [G11 For other AI apps](docs/specs/G11-for-other-ai-apps.md) | Another app can use a gateway with its own key, for reading only at first | netro-gateway | G04 | Queued |
+| [G11 For other AI apps](docs/specs/G11-for-other-ai-apps.md) | Another app can use a gateway with its own key, for reading only at first | netro-gateway | G04 | Done |
 
 ## Later
 

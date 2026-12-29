@@ -13,6 +13,13 @@ Another AI app on your computer can use a gateway you have already set up.
 
 ## Done when
 
-- [ ] A cancelled key stops working at once.
-- [ ] A tool that does more than read is not listed and cannot be called, unless the product allows it.
-- [ ] A web page open in the browser cannot reach it.
+- [x] A cancelled key stops working at once.
+- [x] A tool that does more than read is not listed and cannot be called, unless the product allows it.
+- [x] A web page open in the browser cannot reach it.
+
+## Decided while building
+
+- This package answers the requests. Listening on a port, and the screen for the keys, belong to the product, and are not built yet.
+- A tool that is not offered is refused in the same words as one that does not exist.
+- Only a fingerprint of each key is kept, so a key is shown once.
+- What a service sends back can hold instructions from others. The other app has to deal with that itself, so the screen should say so.
