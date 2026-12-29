@@ -35,6 +35,7 @@ Everything the Gateways page does now, as a library any product can use.
 | [G11 For other AI apps](docs/specs/G11-for-other-ai-apps.md) | Another app can use a gateway with its own key, for reading only at first | netro-gateway | G04 | Done |
 | G12 Sign in to your own servers in NetroBot | A server you add on the Gateways page can open its own sign-in page. | netro-runtime, netrobot | G09, G10 | Done |
 | G13 Questions on the screen | When a service wants something filled in during a call, you see the question. | netro-runtime, netrobot | G08 | Done |
+| [G14 Other gateways](docs/specs/G14-other-gateways.md) | n8n can be used beside our own gateway, and adding another one takes a short description | netro-gateway, netro-runtime, netrobot | G10 | In progress |
 
 ## Later
 

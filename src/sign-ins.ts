@@ -152,7 +152,7 @@ export class SignIns {
     if (server === undefined) {
       throw new GatewayFailure('invalid', 'This service does not take an app.');
     }
-    const { issuer } = await findPlace(server);
+    const { issuer } = await findPlace(server.url);
     const app = { client_id: id.trim(), ...(secret?.trim() && { client_secret: secret.trim() }) };
     await this.options.keep.set(serviceId, appName, JSON.stringify({ ...app, issuer }));
   }
@@ -166,10 +166,10 @@ export class SignIns {
     const started = { serviceId, redirectUri, until: Date.now() + signInTime };
     const server = this.asks(serviceId);
     if (server !== undefined) {
-      const place = await findPlace(server);
-      const app = await this.app(serviceId, server, place, redirectUri);
-      const { url, verifier } = await openPlace(server, place, app, redirectUri, state);
-      this.pending.set(state, { ...started, verifier, via: { server, place, app } });
+      const place = await findPlace(server.url, server.scopes);
+      const app = await this.app(serviceId, server.url, place, redirectUri);
+      const { url, verifier } = await openPlace(server.url, place, app, redirectUri, state);
+      this.pending.set(state, { ...started, verifier, via: { server: server.url, place, app } });
       return { url, state };
     }
     const spec = this.oauth(serviceId);
@@ -334,10 +334,11 @@ export class SignIns {
     return toKeep({ ...answer, access_token: answer.access_token });
   }
 
-  /** The address of a server that says itself where to sign in. */
-  private asks(serviceId: string): string | undefined {
+  /** A server that says itself where to sign in, and what to ask for there. */
+  private asks(serviceId: string): { url: string; scopes?: string[] | undefined } | undefined {
     const { server, signIn } = this.service(serviceId);
-    return signIn && 'ask' in signIn && 'url' in server ? server.url : undefined;
+    if (!signIn || !('ask' in signIn) || !('url' in server)) return undefined;
+    return { url: server.url, scopes: signIn.scopes };
   }
 
   /** Our app at a sign-in service. It is never used at another one. */

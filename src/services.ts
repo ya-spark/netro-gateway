@@ -84,7 +84,11 @@ const service = z.strictObject({
       z.strictObject({ oauth }),
       z.strictObject({ key }),
       /** The server itself says where to sign in. For one on the web that a person adds. */
-      z.strictObject({ ask: z.literal(true) }),
+      z.strictObject({
+        ask: z.literal(true),
+        /** Asks for these only. Otherwise it is everything the server names. */
+        scopes: names.min(1).optional(),
+      }),
     ])
     .optional(),
   /**
@@ -92,6 +96,8 @@ const service = z.strictObject({
    * and never what the server says about itself.
    */
   tools: z.record(z.string(), facts).optional(),
+  /** Leaves out every tool that is not in `tools`, for a server that has far too many. */
+  onlyThese: z.boolean().optional(),
 });
 
 export type ToolFacts = z.infer<typeof facts>;
