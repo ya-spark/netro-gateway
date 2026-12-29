@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { connect } from './connect.js';
-import { otherGateways } from './known/index.js';
+import { n8n, otherGateways } from './known/index.js';
 import { type OtherGateway, serviceAt } from './others.js';
-import { readService } from './services.js';
+import { readService, targets } from './services.js';
 import { modernMail, serve } from './testing/servers.js';
 
 const open: { close(): Promise<void> }[] = [];
@@ -23,6 +23,12 @@ test.each(otherGateways)('$name is described correctly', (one) => {
   const service = serviceAt(one, one.example, one.id);
   expect(readService(service)).toEqual(service);
   expect(otherGateways.filter(({ id }) => id === one.id)).toHaveLength(1);
+});
+
+test('a call says which workflow it runs', () => {
+  const { execute_workflow: run } = n8n.ways[0].tools!;
+  expect(targets(run, { workflowId: 'w1' })).toEqual({ workflow: ['w1'] });
+  expect(targets(run, {})).toEqual({ workflow: ['unknown'] });
 });
 
 test('the address a person has at hand is enough', () => {

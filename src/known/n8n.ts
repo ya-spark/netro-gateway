@@ -17,7 +17,18 @@ export const n8n: OtherGateway = {
         search_workflows: { effect: 'read' },
         get_workflow_details: { effect: 'read' },
         // A workflow can do anything.
-        execute_workflow: { effect: 'run' },
+        execute_workflow: {
+          effect: 'run',
+          about: {
+            kind: 'workflow',
+            from: 'workflowId',
+            look: {
+              tool: 'get_workflow_details',
+              input: { detailLevel: 'execution' },
+              at: ['workflow', 'name'],
+            },
+          },
+        },
         search_workflow_executions: { effect: 'read' },
         // A result can have what others wrote, such as emails.
         get_workflow_execution: { effect: 'read', untrusted: true },
