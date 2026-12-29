@@ -1,6 +1,6 @@
 # Netro Gateway
 
-Connects agents to services such as Gmail and GitHub, over [MCP](https://modelcontextprotocol.io). Netro Assistant, Netro Agents and Netro Code all use it.
+Connects agents to services such as Gmail and GitHub, over [MCP](https://modelcontextprotocol.io). Any product that has agents can use it.
 
 - [Vision](docs/VISION.md): what it is and what it is not
 - [Plan](docs/PLAN.md): what is decided, how it fits together and what is still open
@@ -48,4 +48,4 @@ npm run check
 
 `npm run check-services` compares the services we describe in [`src/known`](src/known) with the real servers. It needs the internet, but no account.
 
-`npm pack` builds `netro-gateway-core-<version>.tgz`, which other Netro repos keep in `vendor/` while this repo is private.
+`npm pack` builds `netro-gateway-core-<version>.tgz`, which other repos keep in `vendor/`. This file and everything else in it can be read by anyone, so the package is not made if it names a product that is not public.
