@@ -33,8 +33,8 @@ Everything the Gateways page does now, as a library any product can use.
 | --- | --- | --- | --- | --- |
 | [G10 Sign in to any server](docs/specs/G10-sign-in-to-any-server.md) | An MCP server you add yourself can open its own sign-in page, with nothing to set up first | netro-gateway | G03 | Done |
 | [G11 For other AI apps](docs/specs/G11-for-other-ai-apps.md) | Another app can use a gateway with its own key, for reading only at first | netro-gateway | G04 | Done |
-| G12 Sign in to your own servers in NetroBot | A server you add on the Gateways page can open its own sign-in page. G10 made this possible, and the page does not offer it yet | netro-runtime, netrobot | G09, G10 | Queued |
-| G13 Questions on the screen | When a service wants something filled in during a call, you see the question. Until then it gets a no | netro-runtime, netrobot | G08 | Queued |
+| G12 Sign in to your own servers in NetroBot | A server you add on the Gateways page can open its own sign-in page. | netro-runtime, netrobot | G09, G10 | Done |
+| G13 Questions on the screen | When a service wants something filled in during a call, you see the question. | netro-runtime, netrobot | G08 | Done |
 
 ## Later
 
