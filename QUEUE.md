@@ -24,7 +24,7 @@ Everything the Gateways page does now, as a library any product can use.
 | [G05 Questions from a service](docs/specs/G05-questions-from-a-service.md) | Passes on a question such as "Send this email?", and the person's answer | netro-gateway | G02 | Done |
 | [G06 Google](docs/specs/G06-google.md) | Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks and Contacts, checked against the real servers | netro-gateway | G02 | Done |
 | [G07 GitHub](docs/specs/G07-github.md) | Issues, pull requests and code. Netro Code needs it for C15 | netro-gateway | G03 | Done |
-| [G08 The runtime uses it](docs/specs/G08-the-runtime-uses-it.md) | The runtime's own copy is removed | netro-runtime | G04, G05 | Queued |
+| [G08 The runtime uses it](docs/specs/G08-the-runtime-uses-it.md) | The runtime's own copy is removed | netro-runtime | G04, G05 | In review |
 | G09 New services in NetroBot | The Gateways page offers the services from this repo | netrobot | G06, G08 | Queued |
 
 ## 3. Easier and more open

@@ -107,9 +107,11 @@ export class SignIns {
     return this.add(serviceId, { [signIn.key.name]: `${signIn.key.prefix ?? ''}${key}` });
   }
 
-  /** Adds an account made of headers or environment variables, for a server the person added. */
+  /**
+   * Adds an account made of headers or environment variables, for a server the person added. The
+   * service may come later.
+   */
   async add(serviceId: string, values: Record<string, string>): Promise<string> {
-    this.service(serviceId);
     return this.save(serviceId, values);
   }
 
