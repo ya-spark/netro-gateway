@@ -35,3 +35,5 @@ You need Node.js 24 or newer.
 npm ci
 npm run check
 ```
+
+`npm run check-services` compares the services we describe in [`src/known`](src/known) with the real servers. It needs the internet, but no account.

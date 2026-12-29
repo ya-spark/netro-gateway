@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readService, targets, type ToolFacts } from './services.js';
+import { effectOf, readService, targets, type ToolFacts } from './services.js';
 
 const mail = {
   id: 'mail',
@@ -42,4 +42,12 @@ test('when the tool chooses who it goes to, no rule about people can cover it', 
     message: ['unknown'],
   });
   expect(targets(reply, { to: ['sam@example.com', { name: 'Al' }] })).toHaveProperty('message');
+});
+
+test('an event of your own is a change, and one with guests is sent to them', () => {
+  const event: ToolFacts = { effect: 'send', alone: 'change', recipients: { from: ['guests'] } };
+  expect(effectOf(event, { guests: [] })).toBe('change');
+  expect(effectOf(event, { guests: ['sam@example.com'] })).toBe('send');
+  expect(effectOf(event, { guests: [{ name: 'Sam' }] })).toBe('send');
+  expect(effectOf(undefined, {})).toBe('erase');
 });

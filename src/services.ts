@@ -24,6 +24,8 @@ const page = z.url({ protocol: /^https$/ });
 
 const facts = z.strictObject({
   effect: z.enum(effects),
+  /** What it does instead when nobody else is named in `recipients`, such as an event of one's own. */
+  alone: z.enum(effects).optional(),
   /** Gives back what others wrote, who may have hidden instructions in it. */
   untrusted: z.boolean().optional(),
   /** Which arguments say who something goes to, so that a rule can be kept to them. */
@@ -127,6 +129,13 @@ export function targets(facts: ToolFacts | undefined, input: unknown): Record<st
     .map((name) => given[name])
     .filter((value) => typeof value === 'string');
   return { ...some, message: message.length > 0 ? message : ['unknown'] };
+}
+
+/** What this one call does. A tool nobody has checked counts as the most dangerous kind. */
+export function effectOf(facts: ToolFacts | undefined, input: unknown): Effect {
+  if (!facts) return 'erase';
+  const isAlone = facts.alone && Object.keys(targets(facts, input)).length === 0;
+  return isAlone ? facts.alone! : facts.effect;
 }
 
 /** A person is an address, or something with one in `email`. */
