@@ -24,8 +24,8 @@ Everything the Gateways page does now, as a library any product can use.
 | [G05 Questions from a service](docs/specs/G05-questions-from-a-service.md) | Passes on a question such as "Send this email?", and the person's answer | netro-gateway | G02 | Done |
 | [G06 Google](docs/specs/G06-google.md) | Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks and Contacts, checked against the real servers | netro-gateway | G02 | Done |
 | [G07 GitHub](docs/specs/G07-github.md) | Issues, pull requests and code. Netro Code needs it for C15 | netro-gateway | G03 | Done |
-| [G08 The runtime uses it](docs/specs/G08-the-runtime-uses-it.md) | The runtime's own copy is removed | netro-runtime | G04, G05 | In review |
-| G09 New services in NetroBot | The Gateways page offers the services from this repo | netrobot | G06, G08 | Queued |
+| [G08 The runtime uses it](docs/specs/G08-the-runtime-uses-it.md) | The runtime's own copy is removed | netro-runtime | G04, G05 | Done |
+| G09 New services in NetroBot | The Gateways page offers the services from this repo | netrobot | G06, G08 | Done |
 
 ## 3. Easier and more open
 
@@ -33,6 +33,8 @@ Everything the Gateways page does now, as a library any product can use.
 | --- | --- | --- | --- | --- |
 | [G10 Sign in to any server](docs/specs/G10-sign-in-to-any-server.md) | An MCP server you add yourself can open its own sign-in page, with nothing to set up first | netro-gateway | G03 | Done |
 | [G11 For other AI apps](docs/specs/G11-for-other-ai-apps.md) | Another app can use a gateway with its own key, for reading only at first | netro-gateway | G04 | Done |
+| G12 Sign in to your own servers in NetroBot | A server you add on the Gateways page can open its own sign-in page. G10 made this possible, and the page does not offer it yet | netro-runtime, netrobot | G09, G10 | Queued |
+| G13 Questions on the screen | When a service wants something filled in during a call, you see the question. Until then it gets a no | netro-runtime, netrobot | G08 | Queued |
 
 ## Later
 
