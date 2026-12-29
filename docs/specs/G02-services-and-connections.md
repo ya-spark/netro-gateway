@@ -15,7 +15,7 @@ Describe a service, connect to its MCP server and use its tools.
 
 ## Done when
 
-- [ ] It lists and calls the tools of a server on the web and of a command.
-- [ ] What a server claims about its own tools never becomes a fact.
-- [ ] A redirect is refused, so keys never go to another address.
-- [ ] A server that stops, hangs or is over its limit gives a clear error.
+- [x] It lists and calls the tools of a server on the web and of a command.
+- [x] What a server claims about its own tools never becomes a fact.
+- [x] A redirect is refused, so keys never go to another address.
+- [x] A server that stops, hangs or is over its limit gives a clear error.

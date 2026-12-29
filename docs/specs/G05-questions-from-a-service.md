@@ -18,6 +18,11 @@ Google's servers confirm sending an email, sharing a file and deleting an event.
 
 ## Done when
 
-- [ ] A tool that asks first works with a yes, and does nothing with a no.
-- [ ] Without a way to ask, the service is told so, and the tool gives a clear error.
-- [ ] While a person is thinking, the call does not run out of time.
+- [x] A tool that asks first works with a yes, and does nothing with a no.
+- [x] Without a way to ask, the service is told so, and the tool gives a clear error.
+- [x] While a person is thinking, the call does not run out of time.
+
+## Decided while building
+
+- Google already uses the newest MCP rules, in which it is always clear which call a question belongs to.
+- With the older rules it is not. If several calls run at once, or we gave up on one, the question is refused, because a yes could go to the wrong call.

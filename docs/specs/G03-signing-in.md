@@ -15,7 +15,7 @@ Accounts with a pasted key, or through the service's own sign-in page.
 
 ## Done when
 
-- [ ] An answer is accepted only for a sign-in that was started here, only once and only for ten minutes.
-- [ ] Two calls at the same moment renew a sign-in once.
-- [ ] No key appears in an error or a log.
-- [ ] Accounts saved by today's `netrobot` can be read.
+- [x] An answer is accepted only for a sign-in that was started here, only once and only for ten minutes.
+- [x] Two calls at the same moment renew a sign-in once.
+- [x] No key appears in an error or a log.
+- [x] Accounts saved by today's `netrobot` can be read.
