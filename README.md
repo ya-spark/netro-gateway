@@ -49,3 +49,5 @@ npm run check
 `npm run check-services` compares the services we describe in [`src/known`](src/known) with the real servers. It needs the internet, but no account.
 
 `npm pack` builds `netro-gateway-core-<version>.tgz`, which other repos keep in `vendor/`. This file and everything else in it can be read by anyone, so the package is not made if it names a product that is not public.
+
+Copyright (c) 2026 Yaseen M. All rights reserved.

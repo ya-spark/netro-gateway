@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Connects agents to services over MCP.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=24"
