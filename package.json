@@ -9,14 +9,18 @@
     "node": ">=24"
   },
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./pages": "./dist/pages/index.js"
+  },
+  "bin": {
+    "netro-gateway": "./dist/program/main.js"
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "lint": "tsc && eslint . && prettier --check .",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.pages.build.json && vite build src/site --logLevel warn",
+    "lint": "tsc && tsc -p tsconfig.pages.json && eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
     "check": "npm run build && npm run check-names && npm run lint && npm test",
@@ -32,11 +36,25 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "~6.0",
     "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   }
 }

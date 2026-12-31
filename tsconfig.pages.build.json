@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.pages.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/pages"]
+}

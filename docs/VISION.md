@@ -8,7 +8,7 @@ It is one part of Netro. The [vision for all of Netro](https://github.com/ya-spa
 
 - **People who use Netro** see it as the Gateways page. They connect Gmail or GitHub there, and decide which agents can use it.
 - **Developers** can add any MCP server, or describe a new service without writing code.
-- **Other AI apps**, later, can use a gateway you have already set up.
+- **Other AI apps and agents** can use a gateway you have already set up, over the network. Each has its own key, and only the tools you choose for it.
 
 ## What it does
 
@@ -22,7 +22,7 @@ It is one part of Netro. The [vision for all of Netro](https://github.com/ya-spa
 ## What it is not
 
 - **Not a place where permissions are decided.** The runtime does that, so there is one set of rules. The gateway tells it what a tool does, and never lets a call through that was not asked for.
-- **Not a server you have to run.** It is a library inside the product. Offering a gateway to other apps is an option that is off until you turn it on.
+- **Not a server you have to run.** In NetroBot it is a library inside the product. Running it on its own, for other agents, is a choice.
 - **Not our own copy of every service.** When a service has an official MCP server, we use that one.
 - **Not tied to one product.** It knows nothing about Netro Assistant or Netro Code.
 
