@@ -40,6 +40,8 @@ There are two ways to use it:
 - **As a library**, in the same process. This is what NetroBot does by default.
 - **As a program of its own**, `netro-gateway`, which agents connect to over the network, as an MCP server over HTTP. It is for agents that are not ours, and NetroBot can use it too, like any MCP server. It has its own accounts.
 
+The pages for managing it are the same in both. They are in this repo, and each program shows them with its own data.
+
 ## Who does what
 
 | Part | Netro Gateway | The runtime or product |

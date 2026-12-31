@@ -1,0 +1,721 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#f7f7f9, #131417);
+  --side: light-dark(#ececf1, #0d0e10);
+  --card: light-dark(#fff, #1b1d21);
+  --press: light-dark(#e3e4ea, #2a2d33);
+  --text: light-dark(#17181c, #ececef);
+  --quiet: light-dark(#5b5f6a, #a2a6b1);
+  --line: light-dark(#dfe0e6, #2e3138);
+  --edge: light-dark(#8b8f9b, #6d727e);
+  --accent: light-dark(#2453d6, #8aaaff);
+  --on-accent: light-dark(#fff, #0d1530);
+  --tint: light-dark(#e3eafd, #222c4b);
+  --notice: light-dark(#fff1cf, #3a2f14);
+  --good: light-dark(#17693a, #7ed9a0);
+  --good-back: light-dark(#dcf3e4, #173323);
+  --bad: light-dark(#b3261e, #ff9b92);
+  --bad-back: light-dark(#fde5e2, #43201d);
+  --lift: 0 1px 2px light-dark(#17181c0f, #0000);
+  --float: 0 12px 32px light-dark(#17181c2e, #000a), 0 2px 6px light-dark(#17181c14, #0006);
+  --round: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--back);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.1rem;
+  font-weight: 620;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 620;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.18em;
+}
+
+/* Buttons and fields */
+
+button,
+.button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+}
+
+input,
+select,
+textarea {
+  border-color: var(--edge);
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.4rem;
+  font-weight: 550;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  background: var(--press);
+}
+
+button[type='submit'],
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+button[type='submit']:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--text));
+}
+
+button.danger {
+  color: var(--bad);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--bad-back);
+}
+
+button.plain,
+.button.plain {
+  background: none;
+  border-color: transparent;
+  color: var(--quiet);
+  padding: 0.45rem 0.6rem;
+}
+
+button.plain:hover,
+.button.plain:hover {
+  background: var(--press);
+  color: var(--text);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+select {
+  appearance: none;
+  padding-right: 2rem;
+  text-overflow: ellipsis;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--quiet) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--quiet) 50%);
+  background-size: 5px 5px;
+  background-position:
+    right 16px top 55%,
+    right 11px top 55%;
+  background-repeat: no-repeat;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--accent);
+}
+
+input[type='file'] {
+  padding: 0.35rem;
+  border-style: dashed;
+  color: var(--quiet);
+}
+
+::file-selector-button {
+  font: inherit;
+  font-weight: 550;
+  color: var(--text);
+  background: var(--press);
+  border: 0;
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+  margin-right: 0.7rem;
+  cursor: pointer;
+}
+
+::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+fieldset {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+  font-weight: 550;
+}
+
+main {
+  max-width: 53rem;
+  margin: 0 auto;
+  padding: 2.25rem 1.5rem 4rem;
+}
+
+main h1 + .quiet {
+  max-width: 65ch;
+  margin: 0 0 1.5rem;
+}
+
+main section > h2 {
+  margin: 2.25rem 0 0.75rem;
+}
+
+main section > h2 + .quiet {
+  max-width: 65ch;
+  margin: 0 0 1rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.fold form textarea {
+  width: 100%;
+}
+
+/* Cards */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  box-shadow: var(--lift);
+  padding: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.card > :first-child,
+.inside > :first-child {
+  margin-top: 0;
+}
+
+.card > :last-child,
+.inside > :last-child,
+.inside > form:last-child > :last-child,
+.card > form:last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.card h2 {
+  margin: 0 0 0.75rem;
+}
+
+.card.marked {
+  border-color: var(--accent);
+}
+
+.card label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 1rem;
+  font-weight: 550;
+}
+
+.card label > :is(input, select, textarea) {
+  width: 100%;
+  font-weight: 400;
+}
+
+.card label.check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-weight: 400;
+}
+
+.card label.check > input {
+  width: 1.1rem;
+}
+
+.card fieldset label.check {
+  margin-bottom: 0.5rem;
+}
+
+.card button,
+.card .button {
+  margin: 0 0.5rem 0.5rem 0;
+}
+
+.card [role='status'] {
+  color: var(--good);
+}
+
+.fold {
+  padding: 0;
+}
+
+.fold > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 1rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-radius: var(--round);
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::after {
+  content: '';
+  grid-area: 1 / 2 / span 2;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.2rem;
+  border: solid var(--quiet);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.fold[open] > summary::after {
+  rotate: 225deg;
+}
+
+.fold > summary:hover {
+  background: color-mix(in srgb, var(--press) 45%, transparent);
+}
+
+.fold > summary .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 620;
+}
+
+.fold > summary .quiet {
+  font-size: 0.92rem;
+}
+
+.fold > .inside {
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+
+.account {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.account h3 {
+  margin: 0 0 0.35rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.55rem;
+  border-radius: 1rem;
+  background: var(--press);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.badge.good {
+  background: var(--good-back);
+  color: var(--good);
+}
+
+.badge.bad {
+  background: var(--bad-back);
+  color: var(--bad);
+}
+
+.notice {
+  margin: 0.75rem 1.5rem 0;
+}
+
+main > section {
+  --wide: 50rem;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-block: 2.25rem 4rem;
+  padding-inline: max(1.5rem, (100% - var(--wide)) / 2);
+}
+
+main > section.wide {
+  --wide: 72rem;
+}
+
+main > section:not(.chat) > h1 + .quiet {
+  max-width: 65ch;
+  margin: 0 0 1.5rem;
+}
+
+main > section > h2,
+main > section > form > h2 {
+  margin: 2.25rem 0 0.75rem;
+}
+
+main > section > h2 + .quiet {
+  max-width: 65ch;
+  margin: 0 0 1rem;
+}
+
+.titled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.titled h1 {
+  flex: 1;
+  margin: 0;
+}
+
+.titled .avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.4rem;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.9rem 0 1.5rem;
+}
+
+.tabs a {
+  padding: 0.4rem 0.85rem;
+  border-radius: 2rem;
+  color: var(--quiet);
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs a:hover {
+  background: var(--press);
+  color: var(--text);
+}
+
+.tabs a[aria-current] {
+  background: var(--text);
+  color: var(--back);
+}
+
+/* Cards */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  box-shadow: var(--lift);
+  padding: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.card > :first-child,
+.inside > :first-child {
+  margin-top: 0;
+}
+
+.card > :last-child,
+.inside > :last-child,
+.inside > form:last-child > :last-child,
+.card > form:last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.card h2 {
+  margin: 0 0 0.75rem;
+}
+
+.card.ask,
+.card.marked {
+  border-color: var(--accent);
+}
+
+.card label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 1rem;
+  font-weight: 550;
+}
+
+.card label > :is(input, select, textarea) {
+  width: 100%;
+  font-weight: 400;
+}
+
+.card label.check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-weight: 400;
+}
+
+.card label.check > input {
+  width: 1.1rem;
+}
+
+.card fieldset label.check {
+  margin-bottom: 0.5rem;
+}
+
+.card button,
+.card .button {
+  margin: 0 0.5rem 0.5rem 0;
+}
+
+.card [role='status'] {
+  color: var(--good);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  column-gap: 1rem;
+  align-items: end;
+}
+
+.fold {
+  padding: 0;
+}
+
+.fold > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 1rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-radius: var(--round);
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker,
+.past > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::after {
+  content: '';
+  grid-area: 1 / 2 / span 2;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.2rem;
+  border: solid var(--quiet);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.fold[open] > summary::after {
+  rotate: 225deg;
+}
+
+.fold > summary:hover {
+  background: color-mix(in srgb, var(--press) 45%, transparent);
+}
+
+.fold > summary .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 620;
+}
+
+.fold > summary .quiet {
+  font-size: 0.92rem;
+}
+
+.fold > .inside {
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+
+.account {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.account h3 {
+  margin: 0 0 0.35rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.55rem;
+  border-radius: 1rem;
+  background: var(--press);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.badge.good {
+  background: var(--good-back);
+  color: var(--good);
+}
+
+.badge.bad {
+  background: var(--bad-back);
+  color: var(--bad);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: 0.15rem 0.55rem;
+  border-radius: 6px;
+  background: var(--press);
+  font-size: 0.88rem;
+}
+
+.runs {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+  color: var(--quiet);
+}
+
+.notice {
+  background: var(--notice);
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+}
+
+.notice button {
+  margin-left: 0.5rem;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.guide > ol {
+  margin-block: 0.6rem 1rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--line);
+}
+
+.reply {
+  overflow-wrap: anywhere;
+}
+
+.reply > * {
+  margin: 0 0 0.75rem;
+}
+
+.reply > :last-child {
+  margin-bottom: 0;
+}
+
+.reply :is(ul, ol) {
+  padding-left: 1.4rem;
+}
+
+.reply li + li {
+  margin-top: 0.25rem;
+}
+
+.reply :is(h1, h2, h3, h4) {
+  margin: 1.1rem 0 0.4rem;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.reply :not(pre) > code {
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  background: var(--press);
+}
+
+pre,
+textarea.code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}
+
+textarea.code {
+  tab-size: 4;
+}
+
+.card label.check .badge {
+  margin-left: 0.3rem;
+}

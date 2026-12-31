@@ -14,7 +14,7 @@ Netro Gateway runs without any product, so that any agent can connect to it.
 
 ## Not in it
 
-- A screen in the browser, and starting it together with the computer.
+- Starting it together with the computer.
 - MCP servers that are a command on this computer.
 - Sharing accounts with NetroBot. Each has its own.
 

@@ -47,13 +47,13 @@ const addAgent = async (...args: string[]) =>
 const start = async () => {
   const log: string[] = [];
   running.push(
-    run(['start', '--port', '0'], {
+    run(['start', '--port', '0', '--pages-port', '0'], {
       folder,
       terminal: { ...terminal, say: (text) => log.push(text) },
       signal: stop.signal,
     }),
   );
-  await expect.poll(() => log.join('\n')).toContain('/mcp');
+  await expect.poll(() => log.join('\n')).toContain('/open?key=');
   return { url: /http\S+\/mcp/.exec(log.join('\n'))![0], log };
 };
 const enter = (url: string, key: string) =>

@@ -89,7 +89,7 @@ const passedOn = [
   'LANG',
   'TZ',
 ];
-const plainEnvironment = () =>
+export const plainEnvironment = () =>
   Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] =>

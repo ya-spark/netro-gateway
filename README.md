@@ -34,17 +34,16 @@ It is also a program, for agents that connect over the network. It has its own a
 ```sh
 npm run build && npm link
 
-netro-gateway connect github
-netro-gateway tools
-netro-gateway add-agent "My agent" --tools issue_read,search_issues
 netro-gateway start
 ```
 
-`add-agent` shows a key once. The agent connects to `http://127.0.0.1:8750/mcp`, over MCP, and sends `Authorization: Bearer <key>`. `netro-gateway help` has every command.
+It shows two addresses. One opens your pages, where you connect accounts, write tools and add agents. Each agent gets a key, which is shown once. The other is for the agents. An agent connects to `http://127.0.0.1:8750/mcp`, over MCP, and sends `Authorization: Bearer <key>`. `netro-gateway help` has the commands for doing the same without the pages.
 
 - **Questions:** when a service asks for a yes, such as Google before it sends an email, the window that runs `start` asks you. Without such a window, the answer is no.
+- **Your own tools:** write a function called `run` in Python under **My tools**, test it there, and press **Deploy**. Agents can use it at once. The code can do anything you can on the computer, so it is not a cage.
+- **Your pages** open only on this computer, with the key in the address that `start` shows. Each start makes a new one.
 - **Where it is kept:** in `.netro-gateway` in your home folder. Keys are encrypted, but the main key is beside them, so do not share that folder.
-- **NetroBot** uses the library, and needs none of this. To use this program from it as well, add it there under **Add an MCP server** with the address above, and give it the key as `Authorization=Bearer <key>`.
+- **NetroBot** uses the library and shows the same pages, so it needs none of this. To use this program from it as well, add it there under **Add an MCP server** with the address above, and give it the key as `Authorization=Bearer <key>`.
 
 ## Let other agents connect to a product
 
@@ -83,6 +82,10 @@ Someone else's gateway, such as n8n, can be used beside ours. Each person has th
 1. Describe it in `src/known`, like [`n8n.ts`](src/known/n8n.ts): its name, an example address, and the ways into it. For each way, list the tools to offer and what each one does.
 2. Add it to `otherGateways` in [`src/known/index.ts`](src/known/index.ts). The tests check it.
 3. Products show everything in that list, so they need no code for it. They only take the new version of this package. NetroBot can also show steps for it, from a section with its name in `docs/keys.md`.
+
+## Show the pages in a product
+
+`@netro-gateway/core/pages` has the pages as React components: `GatewayPages`, `PythonTools` and `AgentKeys`. The product answers the addresses in [`views.ts`](src/pages/views.ts), and brings the styles. The program in [`src/program`](src/program) does so for its own, with the page in [`src/site`](src/site).
 
 ## Work on it
 

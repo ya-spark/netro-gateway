@@ -4,14 +4,14 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { parseArgs } from 'node:util';
 import { GatewayFailure } from '../failure.js';
-import { type Gateway, Gateways, type GatewayTool } from '../gateways.js';
+import type { Gateway, GatewayTool } from '../gateways.js';
 import { knownServices, otherGateways } from '../known/index.js';
 import { listen } from '../listen.js';
-import { AppKeys } from '../offer.js';
-import { serviceAt } from '../others.js';
-import { readService, type Service } from '../services.js';
-import { SignIns } from '../sign-ins.js';
-import { keepInFolder, readSetup, type Setup, writeSetup } from './folder.js';
+import type { Service } from '../services.js';
+import type { SignIns } from '../sign-ins.js';
+import { otherAt, serverAt } from './add.js';
+import { Home } from './home.js';
+import { openPages } from './pages.js';
 import type { Terminal } from './terminal.js';
 
 const help = `Netro Gateway lets agents use your accounts, such as Gmail and GitHub.
@@ -29,8 +29,10 @@ const help = `Netro Gateway lets agents use your accounts, such as Gmail and Git
       --tools <a,b,c>                          All it may use. Without this, it can only read
   netro-gateway agents                       The agents that have a key
   netro-gateway remove-agent <name>          Cancels a key at once
-  netro-gateway start                        Lets agents connect, until you stop it
+  netro-gateway start                        Lets agents connect, until you stop it. It also
+                                             opens pages where you can do all of this
       --port <number>                          Without this, 8750
+      --pages-port <number>                    For the pages in your browser. Without this, 8751
       --host <address> --names <a,b>           Lets other computers in, by these names
       --cert <file> --cert-key <file>          The certificate that other computers need
       --plain                                  Without a certificate. Keys can be read on the way
@@ -48,6 +50,9 @@ export interface RunOptions {
   terminal: Terminal;
   /** Ends `start`, and a sign-in that nobody finishes. */
   signal: AbortSignal;
+  /** Where the built files are, for tests. */
+  toolsServer?: string;
+  site?: string;
 }
 
 /** Runs one command. What goes wrong is thrown, in words for the person. */
@@ -66,6 +71,7 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
       'sign-in': { type: 'string', default: 'page' },
       tools: { type: 'string' },
       port: { type: 'string', default: '8750' },
+      'pages-port': { type: 'string', default: '8751' },
       host: { type: 'string' },
       names: { type: 'string' },
       cert: { type: 'string' },
@@ -79,63 +85,64 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
   if (rest.length > 0)
     throw invalid(`"${rest[0]}" is too much. Put quotes around a name with spaces.`);
 
-  let setup = await readSetup(folder);
-  const keep = await keepInFolder(folder);
-  const services = () => [...knownServices, ...setup.services];
-  const signIns = new SignIns({ keep, services, name: 'Netro Gateway' });
-  const keys = new AppKeys(keep);
-  const problems: string[] = [];
-  const gateways = new Gateways({
-    services,
-    signIns,
-    questions: true,
-    onProblem: (serviceId, message) =>
-      command === 'start' ? say(`${serviceId}: ${message}`) : problems.push(message),
+  const problems = new Map<string, string>();
+  const home = await Home.open({
+    folder,
+    toolsServer: options.toolsServer,
+    onProblem: (serviceId, message) => {
+      problems.set(serviceId, message);
+      if (command === 'start') say(`${serviceId}: ${message}`);
+    },
   });
+  const { signIns, keys, gateways } = home;
+  const services = () => home.services();
   const nameOf = (serviceId: string) =>
     services().find(({ id }) => id === serviceId)?.name ?? serviceId;
-  const wanted = () => setup.gateways.find(({ name }) => same(name, values.gateway));
+  const wanted = () => home.setup.gateways.find(({ name }) => same(name, values.gateway));
   const needGateway = (): Gateway => {
     const found = wanted();
     if (!found) throw invalid(`Nothing is connected in "${values.gateway}" yet.`);
     return found;
   };
-  const change = async (next: Setup) => {
-    await writeSetup(folder, next);
-    setup = next;
-  };
   const toolsOf = async (gateway: Gateway): Promise<GatewayTool[]> => {
     const tools = await gateways.tools([gateway]);
-    for (const problem of problems.splice(0)) say(problem);
+    for (const problem of problems.values()) say(problem);
     return tools;
   };
 
   const connect = async () => {
-    const { service, added } = describe(what, values, services());
-    const gateway = wanted() ?? { id: randomUUID(), name: values.gateway, services: [] };
-    if (gateway.services.some(({ serviceId }) => serviceId === service.id)) {
+    const { service, added, kind } = describe(what, values, services());
+    const isIn = wanted()?.services.some(({ serviceId }) => serviceId === service.id);
+    if (isIn) {
       throw invalid(
-        `${service.name} is already connected in "${gateway.name}". Disconnect it first, or use another --gateway.`,
+        `${service.name} is already connected in "${wanted()!.name}". Disconnect it first, or use another --gateway.`,
       );
     }
+    if (added) {
+      await home.change((setup) => ({
+        ...setup,
+        services: [...setup.services, service],
+        ...(kind !== undefined && { others: { ...setup.others, [service.id]: kind } }),
+      }));
+    }
     // Only kept once it works.
-    const before = setup;
-    if (added) setup = { ...setup, services: [...setup.services, service] };
     let accountId: string | undefined;
     try {
       accountId = await signIn(service);
       const link = { serviceId: service.id, ...(accountId !== undefined && { accountId }) };
-      const tools = await gateways.tools([{ ...gateway, services: [link] }]);
-      if (problems.length > 0) throw new GatewayFailure('failed', problems.join('\n'));
-      const next = { ...gateway, services: [...gateway.services, link] };
-      await change({
-        ...setup,
-        gateways: [...setup.gateways.filter(({ id }) => id !== gateway.id), next],
-      });
-      say(`${service.name} is connected in "${gateway.name}", with ${tools.length} tools.`);
+      const tools = await gateways.tools([{ id: 'try', name: 'try', services: [link] }]);
+      const problem = problems.get(service.id);
+      if (problem !== undefined) throw new GatewayFailure('failed', problem);
+      const id = wanted()?.id ?? randomUUID();
+      if (!wanted()) {
+        const made = { id, name: values.gateway, services: [] };
+        await home.change((setup) => ({ ...setup, gateways: [...setup.gateways, made] }));
+      }
+      await home.link(id, service.id, accountId);
+      say(`${service.name} is connected in "${wanted()!.name}", with ${tools.length} tools.`);
     } catch (error) {
       if (accountId !== undefined) await signIns.forget(service.id, accountId);
-      setup = before;
+      if (added) await home.remove(service.id);
       throw error;
     }
   };
@@ -168,18 +175,19 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
     if (!link) throw invalid(`"${what}" is not connected in "${gateway.name}".`);
     const name = nameOf(link.serviceId);
     // The gateway stays, also when it is empty, because agents can have a key for it.
-    const left = { ...gateway, services: gateway.services.filter((one) => one !== link) };
-    const all = setup.gateways.map((one) => (one.id === gateway.id ? left : one));
-    // Its description goes last, because cancelling the sign-in needs it.
-    await change({ ...setup, gateways: all });
-    if (link.accountId !== undefined) await signIns.forget(link.serviceId, link.accountId);
-    const isUsed = all.some((one) => one.services.some((o) => o.serviceId === link.serviceId));
-    if (!isUsed) {
-      await change({
-        ...setup,
-        services: setup.services.filter(({ id }) => id !== link.serviceId),
-      });
-    }
+    await home.change((setup) => ({
+      ...setup,
+      gateways: setup.gateways.map((one) =>
+        one.id === gateway.id
+          ? { ...one, services: one.services.filter((o) => o.serviceId !== link.serviceId) }
+          : one,
+      ),
+    }));
+    const isUsed = home.setup.gateways.some((one) =>
+      one.services.some(({ serviceId }) => serviceId === link.serviceId),
+    );
+    const isAdded = home.setup.services.some(({ id }) => id === link.serviceId);
+    if (!isUsed && isAdded) await home.remove(link.serviceId);
     say(`${name} is no longer connected in "${gateway.name}".`);
   };
 
@@ -211,7 +219,7 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
     const all = await keys.list();
     if (all.length === 0) return say('No agent has a key yet.');
     for (const { name, gatewayId, tools } of all) {
-      const gateway = setup.gateways.find(({ id }) => id === gatewayId);
+      const gateway = home.setup.gateways.find(({ id }) => id === gatewayId);
       const may = tools?.map(({ serviceId, tool }) => `${serviceId}: ${tool}`).join(', ');
       say(`${name} ("${gateway?.name}"): ${may ?? 'only reads'}`);
     }
@@ -225,8 +233,7 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
   };
 
   const start = async () => {
-    const port = Number(values.port);
-    if (!/^\d+$/.test(values.port) || port > 65535) throw invalid('That is not a port number.');
+    const [port, pagesPort] = [values.port, values['pages-port']].map(portOf) as [number, number];
     const { cert, 'cert-key': certKey, host, names, plain } = values;
     if ((cert === undefined) !== (certKey === undefined)) {
       throw invalid('--cert and --cert-key belong together.');
@@ -239,8 +246,8 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
       gateways,
       keys,
       gateway: async (id) => {
-        setup = await readSetup(folder);
-        return setup.gateways.find((one) => one.id === id);
+        await home.refresh();
+        return home.setup.gateways.find((one) => one.id === id);
       },
       port,
       plain,
@@ -267,13 +274,24 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
         ),
       onProblem: say,
     });
+    let pages: Awaited<ReturnType<typeof openPages>> | undefined;
     try {
       say(`Agents can connect to ${listening.url}`);
+      pages = await openPages({
+        home,
+        agentsUrl: listening.url,
+        port: pagesPort,
+        problemOf: (serviceId) => problems.get(serviceId),
+        onProblem: say,
+        ...(options.site !== undefined && { site: options.site }),
+      });
+      say(`Your pages, only for you and on this computer: ${pages.url}`);
       if (!confirm) say('Nobody can be asked here, so what a service asks about is refused.');
       if (!signal.aborted) {
         await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
       }
     } finally {
+      await pages?.close();
       await listening.close();
     }
   };
@@ -305,6 +323,12 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
   }
 }
 
+const portOf = (text: string) => {
+  const port = Number(text);
+  if (!/^\d+$/.test(text) || port > 65535) throw invalid('That is not a port number.');
+  return port;
+};
+
 const listOf = (text: string) =>
   text
     .split(',')
@@ -321,7 +345,7 @@ function describe(
   what: string | undefined,
   values: { url?: string; name?: string; address?: string; 'sign-in': string },
   services: Service[],
-): { service: Service; added: boolean } {
+): { service: Service; added: boolean; kind?: string } {
   if (values.url !== undefined) {
     if (what !== undefined) throw invalid('Give a service or --url, not both.');
     const { name, url, 'sign-in': way } = values;
@@ -332,16 +356,7 @@ function describe(
       none: undefined,
     };
     if (!Object.hasOwn(ways, way)) throw invalid('--sign-in is page, key or none.');
-    const signIn = ways[way];
-    const id = name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
-    if ([...services, ...otherGateways].some((one) => one.id === id)) {
-      throw invalid(`There is already a service called "${name}". Choose another name.`);
-    }
-    const made = { id, name, description: name, server: { url }, ...(signIn && { signIn }) };
-    return { service: readService(made), added: true };
+    return { service: serverAt(name, url, ways[way], services), added: true };
   }
   if (what === undefined) throw invalid('Say what to connect. See "netro-gateway services".');
   const other = otherGateways.find(({ id }) => same(id, what));
@@ -353,7 +368,8 @@ function describe(
     if (values.address === undefined) {
       throw invalid(`Say where it is with --address, such as ${other.example}`);
     }
-    return { service: serviceAt(other, values.address, other.id), added: true };
+    const { id, name } = other;
+    return { service: otherAt(id, name, values.address, services), added: true, kind: id };
   }
   const known = services.find(({ id }) => same(id, what));
   if (!known) throw invalid(`There is no service "${what}". See "netro-gateway services".`);

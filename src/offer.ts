@@ -28,6 +28,13 @@ export interface App {
 const place = 'netro:apps';
 const hash = (text: string) => createHash('sha256').update(text).digest();
 
+const chosen = (tools: ToolChoice[]): ToolChoice[] =>
+  tools.map(({ serviceId, accountId, tool }) => ({
+    serviceId,
+    ...(accountId !== undefined && { accountId }),
+    tool,
+  }));
+
 /** A key for each app, which can be cancelled at any time. Only its fingerprint is kept. */
 export class AppKeys {
   constructor(private readonly keep: Keep) {}
@@ -45,19 +52,22 @@ export class AppKeys {
       id: randomUUID(),
       name,
       gatewayId,
-      ...(tools && {
-        tools: tools.map(({ serviceId, accountId, tool }) => ({
-          serviceId,
-          ...(accountId !== undefined && { accountId }),
-          tool,
-        })),
-      }),
+      ...(tools && { tools: chosen(tools) }),
       madeAt: new Date().toISOString(),
     };
     const key = `netro_${app.id}_${randomBytes(32).toString('base64url')}`;
     const saved = { ...app, hash: hash(key).toString('base64') };
     await this.keep.set(place, app.id, JSON.stringify(saved));
     return { app, key };
+  }
+
+  /** Chooses other tools for an app, which keeps its key. */
+  async change(id: string, tools: ToolChoice[] | undefined): Promise<void> {
+    const saved = await this.keep.get(place, id);
+    if (saved === undefined) throw new GatewayFailure('not_found', 'That key was cancelled.');
+    const { tools: _, ...rest } = JSON.parse(saved) as App;
+    const next = { ...rest, ...(tools && { tools: chosen(tools) }) };
+    await this.keep.set(place, id, JSON.stringify(next));
   }
 
   async list(): Promise<App[]> {

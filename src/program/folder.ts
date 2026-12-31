@@ -1,8 +1,9 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { GatewayFailure } from '../failure.js';
+import { readData, readText, write } from '../files.js';
 import type { Gateway } from '../gateways.js';
 import { readService, type Service } from '../services.js';
 import type { Keep } from '../sign-ins.js';
@@ -12,10 +13,13 @@ export interface Setup {
   /** The ones that are not described in this package. */
   services: Service[];
   gateways: Gateway[];
+  /** Which kind of other gateway a service is, by its id, such as n8n. */
+  others: Record<string, string>;
 }
 
 const setupShape = z.object({
   services: z.array(z.unknown()),
+  others: z.record(z.string(), z.string()).default({}),
   gateways: z.array(
     z.object({
       id: z.string(),
@@ -26,40 +30,48 @@ const setupShape = z.object({
 });
 
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
-const read = (file: string) =>
-  readFile(file).catch((error: unknown) => {
-    if (isMissing(error)) return undefined;
-    throw error;
-  });
+const nothing: Setup = { services: [], gateways: [], others: {} };
 
-/** So that a file is never half written, also when another command reads it now. */
-async function write(file: string, data: string | Buffer): Promise<void> {
-  const next = `${file}.${randomUUID()}.new`;
-  try {
-    await writeFile(next, data, { mode: 0o600, flush: true });
-    await rename(next, file);
-  } catch (error) {
-    await rm(next, { force: true });
-    throw error;
-  }
-}
-
-/** Read again each time, so that a running program sees what another command changed. */
-export async function readSetup(folder: string): Promise<Setup> {
+async function readSetup(folder: string): Promise<Setup> {
   const file = join(folder, 'setup.json');
-  const text = await read(file);
-  if (!text) return { services: [], gateways: [] };
+  const text = await readText(file);
+  if (!text) return nothing;
   try {
-    const { services, gateways } = setupShape.parse(JSON.parse(text.toString('utf8')));
-    return { services: services.map(readService), gateways };
+    const { services, gateways, others } = setupShape.parse(JSON.parse(text));
+    return { services: services.map(readService), gateways, others };
   } catch {
     throw new GatewayFailure('failed', `${file} is damaged.`);
   }
 }
 
-export async function writeSetup(folder: string, setup: Setup): Promise<void> {
+async function writeSetup(folder: string, setup: Setup): Promise<void> {
   await mkdir(folder, { recursive: true, mode: 0o700 });
   await write(join(folder, 'setup.json'), `${JSON.stringify(setup, null, 2)}\n`);
+}
+
+/** The setup of one program. */
+export class Book {
+  /** As it was when it was last read. */
+  current = nothing;
+  private last: Promise<unknown> = Promise.resolve();
+
+  constructor(readonly folder: string) {}
+
+  /** Read again each time, so that a running program sees what another command changed. */
+  async read(): Promise<Setup> {
+    return (this.current = await readSetup(this.folder));
+  }
+
+  /** One at a time, and always from what is there now. */
+  change(how: (setup: Setup) => Setup): Promise<void> {
+    const next = this.last.then(async () => {
+      const setup = how(await readSetup(this.folder));
+      await writeSetup(this.folder, setup);
+      this.current = setup;
+    });
+    this.last = next.catch(() => {});
+    return next;
+  }
 }
 
 const nonceLength = 12;
@@ -78,7 +90,7 @@ export async function keepInFolder(folder: string): Promise<Keep> {
 
   const at = (place: string) => join(secrets, hash(place));
   const open = async (place: string, file: string) => {
-    const data = await read(join(at(place), file));
+    const data = await readData(join(at(place), file));
     if (!data) return undefined;
     try {
       const decipher = createDecipheriv('aes-256-gcm', main, data.subarray(0, nonceLength), {
@@ -126,7 +138,7 @@ export async function keepInFolder(folder: string): Promise<Keep> {
 
 async function mainKey(folder: string, secrets: string): Promise<Buffer> {
   const file = join(folder, 'main.key');
-  let text = await read(file);
+  let text = await readText(file);
   if (!text) {
     if ((await readdir(secrets)).length > 0) {
       throw new GatewayFailure('failed', `${file} is missing, so saved keys cannot be opened.`);
@@ -138,9 +150,9 @@ async function mainKey(folder: string, secrets: string): Promise<Buffer> {
     }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'EEXIST') throw error;
     });
-    text = await read(file);
+    text = await readText(file);
   }
-  const key = Buffer.from(text?.toString('utf8').trim() ?? '', 'base64');
+  const key = Buffer.from(text?.trim() ?? '', 'base64');
   if (key.length !== 32) throw new GatewayFailure('failed', `${file} is damaged.`);
   return key;
 }
