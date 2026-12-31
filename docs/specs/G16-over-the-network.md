@@ -14,7 +14,8 @@ Agents that are not ours can connect to a gateway over the network. Our own prod
 
 ## Not in it
 
-The switch and the screen for the keys. They belong to the product, and are G17 for NetroBot.
+- **NetroBot.** It uses only the library, and does not listen on the network.
+- Something that runs this for other agents, with a place to manage their keys. What that is has not been decided.
 
 ## Done when
 
