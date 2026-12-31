@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { connect } from '../connect.js';
 import { modernMail, serve, type Served } from '../testing/servers.js';
+import { Home } from './home.js';
+import { openPages } from './pages.js';
 import { run } from './run.js';
 
 const toolsServer = fileURLToPath(new URL('../../dist/python/server.js', import.meta.url));
@@ -33,6 +35,7 @@ beforeEach(async () => {
   base = /pages, on this computer: (\S+)/.exec(log.join('\n'))![1]!;
   cookie = '';
   await enter('sign-in', { username: 'netro', password: 'netro' });
+  await enter('password', { password: 'my own password' });
 });
 afterEach(async () => {
   stop.abort();
@@ -84,31 +87,57 @@ test('only the person with the password gets in', async () => {
   expect(status).toBe(403);
 });
 
-test('the password can stay as it is, or be changed', async () => {
-  const state = async () => (await ask('GET', '/api/auth')).value;
+test('the password can be changed', async () => {
+  // The standard one was changed before this test.
   const signIn = (password: string, username = 'netro') => enter('sign-in', { username, password });
-  expect(await state()).toEqual({ signedIn: true, mustChange: false, isStandard: true });
-  const before = cookie;
-  cookie = '';
-  expect((await state()).hint).toContain('"netro"');
-  expect(await enter('password', { current: 'netro', password: 'my own password' })).toBe(401);
-  expect(await signIn('netro', 'sam')).toBe(401);
-  cookie = before;
-  expect(await enter('password', { current: 'wrong', password: 'my own password' })).toBe(401);
-  expect(await enter('password', { current: 'netro', password: 'short' })).toBe(400);
-  expect(await enter('password', { current: 'netro', password: 'my own password' })).toBe(200);
+  const state = async () => (await ask('GET', '/api/auth')).value;
   expect(await state()).toEqual({ signedIn: true, mustChange: false });
+  const before = cookie;
+  const password = 'yet another one';
+  expect(await enter('password', { password })).toBe(401);
+  expect(await enter('password', { current: 'wrong', password })).toBe(401);
+  expect(await enter('password', { current: 'my own password', password: 'short' })).toBe(400);
+  expect(await enter('password', { current: 'my own password', password })).toBe(200);
+  expect((await ask('GET', '/api/gateways')).status).toBe(200);
   // Whoever was signed in before is not any more.
   expect((await ask('GET', '/api/gateways', undefined, { Cookie: before })).status).toBe(401);
 
   expect((await ask('POST', '/api/auth/sign-out')).status).toBe(200);
   expect((await ask('GET', '/api/gateways')).status).toBe(401);
+  cookie = '';
   expect(await state()).toEqual({ signedIn: false, mustChange: false });
+  expect(await enter('password', { current: password, password: 'my own password' })).toBe(401);
   expect(await signIn('netro')).toBe(401);
-  expect(await signIn('my own password')).toBe(200);
+  expect(await signIn(password, 'sam')).toBe(401);
+  expect(await signIn(password)).toBe(200);
   cookie = '';
   for (let i = 0; i < 6; i++) await signIn('guess');
-  expect(await signIn('my own password')).toBe(429);
+  expect(await signIn(password)).toBe(429);
+});
+
+test('before a password is chosen, nothing else works', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'netro-gateway-'));
+  const home = await Home.open({ folder, onProblem: () => {} });
+  const pages = await openPages({
+    home,
+    agentsUrl: '',
+    port: 0,
+    problemOf: () => undefined,
+    onProblem: () => {},
+  });
+  base = pages.url;
+  cookie = '';
+  expect((await ask('GET', '/api/auth')).value).toEqual({
+    signedIn: false,
+    mustChange: false,
+    hint: expect.stringContaining('"netro"'),
+  });
+  expect(await enter('password', { password: 'my own password' })).toBe(401);
+  expect(await enter('sign-in', { username: 'netro', password: 'netro' })).toBe(200);
+  expect((await ask('GET', '/api/auth')).value).toEqual({ signedIn: true, mustChange: true });
+  expect((await ask('GET', '/api/gateways')).status).toBe(401);
+  await pages.close();
+  await rm(folder, { recursive: true, force: true, maxRetries: 5 });
 });
 
 test('a server is added, connected and given to an agent on the pages', async () => {

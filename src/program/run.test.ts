@@ -1,7 +1,7 @@
 import { chmod, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import { connect } from '../connect.js';
 import { modernMail, serve, type Served } from '../testing/servers.js';
 import { keepInFolder } from './folder.js';
@@ -28,7 +28,6 @@ beforeEach(async () => {
   terminal = { say: (text) => said.push(text), secret: async () => 'my-mail-key' };
 });
 afterEach(async () => {
-  vi.unstubAllEnvs();
   stop.abort();
   await Promise.allSettled(running);
   await mail.close();
@@ -136,13 +135,18 @@ test('a new password signs everyone out of the pages', async () => {
   const { log } = await start();
   const pages = /pages, on this computer: (\S+)/.exec(log.join('\n'))![1]!;
   await expect.poll(() => log.join('\n')).toContain('with the password');
-  const post = (path: string, password: string) =>
+  const post = (path: string, password: string, cookie = '') =>
     fetch(`${pages}/api/auth/${path}`, {
       method: 'POST',
+      headers: { Cookie: cookie },
       body: JSON.stringify({ password }),
     });
   const cookieOf = (answer: Response) => answer.headers.get('set-cookie')!.split(';')[0]!;
-  const chosen = await post('sign-in', 'netro');
+  const chosen = await post(
+    'password',
+    'my own password',
+    cookieOf(await post('sign-in', 'netro')),
+  );
   const look = async () =>
     (await fetch(`${pages}/api/gateways`, { headers: { Cookie: cookieOf(chosen) } })).status;
   expect(await look()).toBe(200);
@@ -152,28 +156,10 @@ test('a new password signs everyone out of the pages', async () => {
   terminal.secret = async () => 'another password';
   expect(await type('reset-password')).toContain('changed');
   expect(await look()).toBe(401);
-  expect((await post('sign-in', 'netro')).status).toBe(401);
+  expect((await post('sign-in', 'my own password')).status).toBe(401);
   expect((await post('sign-in', 'another password')).status).toBe(200);
   // From now on, nothing shows the standard password.
   expect((await start()).log.join('\n')).not.toContain('with the password');
-});
-
-test('a server can be set up with a password', async () => {
-  vi.stubEnv('NETRO_PASSWORD', 'short');
-  await expect(type('agents')).rejects.toThrow('NETRO_PASSWORD needs at least 8');
-  vi.stubEnv('NETRO_PASSWORD', 'from the server');
-  const { log } = await start();
-  const pages = /pages, on this computer: (\S+)/.exec(log.join('\n'))![1]!;
-  const signIn = async (password: string) =>
-    (
-      await fetch(`${pages}/api/auth/sign-in`, {
-        method: 'POST',
-        body: JSON.stringify({ username: 'netro', password }),
-      })
-    ).status;
-  expect(await signIn('netro')).toBe(401);
-  expect(await signIn('from the server')).toBe(200);
-  expect(log.join('\n')).not.toContain('from the server');
 });
 
 test('mistakes are said in plain words', async () => {

@@ -34,7 +34,7 @@ const code = z.string().max(200_000);
 const most = 500_000;
 const password = z.string().max(200);
 const signInShape = z.object({ username: z.string().max(200).exactOptional(), password });
-const changeShape = z.object({ current: password, password });
+const changeShape = z.object({ current: password.exactOptional(), password });
 
 /** The pages know four kinds, and show every other as the nearest one that is not less. */
 const shown: Record<Effect, ToolEffect> = {
@@ -113,7 +113,7 @@ export async function openPages(options: PagesOptions) {
         return await door(home.owner, `${request.method} ${pathname}`, request, cookie, token);
       }
       const session = await home.owner.sessions.find(token);
-      if (!session) return refuse(401, 'Sign in first.');
+      if (!session || session.mustChange) return refuse(401, 'Sign in first.');
       for (const [method, pattern, run] of routes.all) {
         const found = method === request.method && pattern.exec(pathname);
         if (!found) continue;
@@ -186,31 +186,33 @@ async function door(
   switch (asked) {
     case 'GET /api/auth': {
       const session = await owner.sessions.find(token);
-      const isStandard = await owner.isStandard();
       const state: SignInState = {
         signedIn: session !== undefined,
-        mustChange: false,
-        ...(session && isStandard && { isStandard }),
+        mustChange: session?.mustChange === true,
         ...(!session &&
-          isStandard && {
-            hint: `The username is "${standard.username}" and the password is "${standard.password}", until you change it.`,
+          (await owner.isStandard()) && {
+            hint: `First time here? The username is "${standard.username}" and the password is "${standard.password}". You then choose your own.`,
           }),
       };
       return Response.json(state);
     }
     case 'POST /api/auth/sign-in': {
       const result = await owner.check(signInShape.parse(await bodyOf(request)));
-      return result.ok ? enter(await owner.newSession()) : no(result);
+      return result.ok ? enter(await owner.newSession(result.mustChange)) : no(result);
     }
     case 'POST /api/auth/sign-out':
       await owner.sessions.end(token);
       return enter('');
     /** Asks for the password now, so that an open browser is not enough to change it. */
     case 'POST /api/auth/password': {
-      if (!(await owner.sessions.find(token))) return refuse(401, 'Sign in first.');
+      const session = await owner.sessions.find(token);
+      if (!session) return refuse(401, 'Sign in first.');
       const wanted = changeShape.parse(await bodyOf(request));
-      const result = await owner.check({ password: wanted.current });
-      if (!result.ok) return no(result);
+      // Otherwise it was typed a moment ago.
+      if (!session.mustChange) {
+        const result = await owner.check({ password: wanted.current ?? '' });
+        if (!result.ok) return no(result);
+      }
       await owner.setPassword(wanted.password);
       return enter(await owner.newSession());
     }

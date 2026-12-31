@@ -43,8 +43,8 @@ const help = `Netro Gateway lets agents use your accounts, such as Gmail and Git
                      connect, disconnect, tools and add-agent. Without this, "Main".
 
 Everything is kept in the folder .netro-gateway in your home folder, or in NETRO_GATEWAY_FOLDER.
-You sign in to your pages as "netro". The password is "netro", or what NETRO_PASSWORD says, until
-you change it.`;
+You sign in to your pages as "netro". The first time, the password is "netro" too, and you then
+choose your own.`;
 
 const invalid = (message: string) => new GatewayFailure('invalid', message);
 const same = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
@@ -296,7 +296,9 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
       });
       say(`Your pages, on this computer: ${pages.url}`);
       if (await home.owner.isStandard()) {
-        say(`Sign in there as "${standard.username}", with the password "${standard.password}".`);
+        say(
+          `Sign in there as "${standard.username}", with the password "${standard.password}", and choose your own.`,
+        );
       }
       if (!confirm) say('Nobody can be asked here, so what a service asks about is refused.');
       if (!signal.aborted) {

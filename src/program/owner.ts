@@ -1,5 +1,4 @@
 import {
-  firstPassword,
   type PasswordPlace,
   PasswordRefused,
   Passwords,
@@ -16,27 +15,13 @@ const sessionPlace = 'netro:sessions';
 /** The one person who sets this up. */
 const userId = 'owner';
 
-const inWords = (error: unknown): never => {
-  if (error instanceof PasswordRefused) throw new GatewayFailure('invalid', error.message);
-  throw error;
-};
-
-const first = () => {
-  try {
-    return firstPassword();
-  } catch (error) {
-    return inWords(error);
-  }
-};
-
 /** Lets the person into the pages, with their password. */
 export class Owner {
   readonly sessions: Sessions;
-  private readonly passwords: Passwords;
+  private readonly passwords = new Passwords();
   private readonly place: PasswordPlace;
 
   constructor(keep: Keep) {
-    this.passwords = new Passwords({ first: first() });
     this.place = {
       async get() {
         const saved = await keep.get(passwordPlace, userId);
@@ -67,8 +52,8 @@ export class Owner {
   }
 
   /** Whether the password is still the one that everyone knows. */
-  isStandard(): Promise<boolean> {
-    return this.passwords.isStandard(this.place);
+  async isStandard(): Promise<boolean> {
+    return (await this.place.get()) === undefined;
   }
 
   check(given: { username?: string; password: string }) {
@@ -77,12 +62,15 @@ export class Owner {
 
   /** Everyone is signed out, so that the new password is needed everywhere. */
   async setPassword(password: string): Promise<void> {
-    await this.passwords.set(this.place, password).catch(inWords);
+    await this.passwords.set(this.place, password).catch((error: unknown) => {
+      if (error instanceof PasswordRefused) throw new GatewayFailure('invalid', error.message);
+      throw error;
+    });
     await this.sessions.endAll(userId);
   }
 
   /** For someone whose password was checked. */
-  newSession(): Promise<string> {
-    return this.sessions.create(userId, false);
+  newSession(mustChange = false): Promise<string> {
+    return this.sessions.create(userId, mustChange);
   }
 }
