@@ -8,7 +8,7 @@ It is one part of Netro. The [vision for all of Netro](https://github.com/ya-spa
 
 - **People who use Netro** see it as the Gateways page. They connect Gmail or GitHub there, and decide which agents can use it.
 - **Developers** can add any MCP server, or describe a new service without writing code.
-- **Other AI apps**, later, can use a gateway you have already set up.
+- **Other AI apps and agents** can use a gateway you have already set up, over the network. Each has its own key, and only the tools you choose for it.
 
 ## What it does
 

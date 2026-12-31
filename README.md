@@ -27,7 +27,35 @@ await gateways.call(tools[0], { text: 'Hello' }, { ask });
 - `keep` stores the keys, and must encrypt them.
 - `ask` shows the person a question from the service, and gives back the answer.
 
-Other AI apps can use a gateway through `offer`, which answers web requests as an MCP server. Each app has a key from `AppKeys`. The product decides whether to listen at all.
+## Let other agents connect
+
+Other agents can use a gateway over the network, as an MCP server over HTTP. The product decides whether to listen at all.
+
+```ts
+import { AppKeys, listen } from '@netro-gateway/core';
+
+const keys = new AppKeys(keep);
+// Let the person choose from `gateways.tools([work])`. The key is shown only now.
+const { app, key } = await keys.add('My other agent', work.id, chosenTools);
+
+const listening = await listen({
+  gateways,
+  keys,
+  gateway: async (id) => (id === work.id ? work : undefined),
+  ask: (app, question, signal) => askThePerson(app, question, signal),
+  onCall: (app, tool, input, problem) => log(app, tool, input, problem),
+  port: 8750,
+});
+```
+
+The other agent connects to `listening.url`, such as `http://127.0.0.1:8750/mcp`, and sends `Authorization: Bearer <key>`.
+
+- **Tools:** a key gives only the tools chosen for it. Without a choice, it gives those we know just read.
+- **Questions:** some services want a person to say yes, as Google does before it sends an email. Only `ask` can say it, so without `ask` the email is not sent.
+- **Other computers:** only this computer can connect, unless you give a `host`, the `hosts` it is reached by, and a certificate in `tls`. `plain` leaves out the certificate, for a network that is itself encrypted.
+- **Cancelling:** `keys.cancel(app.id)` works at once.
+
+A product that has a web server of its own can give requests to `offer` instead.
 
 ## Add another gateway
 

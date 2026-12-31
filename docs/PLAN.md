@@ -35,6 +35,8 @@ Arrows go one way. The gateway never imports anything from the runtime or a prod
 | Gateway | A named group of services, each with one account. Agents are linked to gateways |
 | Tool facts | What we checked about a tool: its effect, who it sends to, and whether it returns text written by others |
 
+Netro's own products use the gateway as a library, in the same process. Other agents connect to it over the network, as an MCP server over HTTP. Both reach the same accounts.
+
 ## Who does what
 
 | Part | Netro Gateway | The runtime or product |
@@ -78,7 +80,7 @@ The same as `netro-runtime`: TypeScript on Node.js 24, Vitest, ESLint, Prettier,
 | A service changes its tools, and our description is out of date | A tool we have not described is treated as the most dangerous kind, so the person is asked every time. A command compares our descriptions with the real servers |
 | Two versions of the same code, here and in the runtime | The switch (G08) comes as early as possible, before more services are added to products |
 | A hidden instruction in an email or issue tricks an agent | Each tool that returns text written by others is marked, and the runtime reads that text without tools |
-| Another app misuses a gateway | It is off by default, needs a key for each app, and offers only tools that read |
+| Another app misuses a gateway | It is off by default, needs a key for each app, and offers only tools that read, unless the person chooses others for that app. Other computers need a certificate |
 
 ## Still open
 

@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
   createMcpHandler,
@@ -8,27 +8,7 @@ import {
   WebStandardStreamableHTTPServerTransport,
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-
-/** Gives a Node.js request to something that takes a web one. */
-export async function answer(
-  handler: (request: Request) => Promise<Response>,
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<void> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(chunk as Buffer);
-  const body = Buffer.concat(chunks);
-  const result = await handler(
-    new Request(`http://${request.headers.host}${request.url}`, {
-      method: request.method!,
-      headers: Object.entries(request.headers).map(([name, value]) => [name, String(value)]),
-      ...(body.length > 0 && { body }),
-    }),
-  );
-  response.writeHead(result.status, Object.fromEntries(result.headers));
-  if (result.body) for await (const chunk of result.body) response.write(chunk);
-  response.end();
-}
+import { answer } from '../web.js';
 
 export interface Served {
   url: string;
