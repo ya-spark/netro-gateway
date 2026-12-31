@@ -59,15 +59,14 @@ test('code does not see the environment of the program', async () => {
 });
 
 test('agents use what is deployed, and not what is only saved', async () => {
-  let service = await tools.service(server);
-  const services = () => [service];
+  let services = await tools.services(server);
   const gateways = new Gateways({
-    services,
-    signIns: new SignIns({ keep: keepInMemory(), services }),
+    services: () => services,
+    signIns: new SignIns({ keep: keepInMemory(), services: () => services }),
   });
-  const gateway = { id: '1', name: 'Main', services: [{ serviceId: 'my-tools' }] };
+  const gateway = { id: '1', name: 'Main', services: [{ serviceId: 'custom-greet' }] };
   const refresh = async () => {
-    service = await tools.service(server);
+    services = await tools.services(server);
     await gateways.close();
   };
   await tools.save('greet', greet('Hello'), 'read');
@@ -75,7 +74,11 @@ test('agents use what is deployed, and not what is only saved', async () => {
   expect(await gateways.tools([gateway])).toEqual([]);
 
   await tools.deploy('greet');
+  await tools.save('other', greet('Other'), 'read');
+  await tools.deploy('other');
   await refresh();
+  // The other one is not in this gateway.
+  expect(await gateways.tools([gateway])).toHaveLength(1);
   const tool = await gateways.find([gateway], 'greet');
   expect(tool).toMatchObject({
     description: 'Greets someone.',

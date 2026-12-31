@@ -190,9 +190,45 @@ test('a tool in Python goes from a test to an agent', async () => {
   expect(await helper.call('add', { a: 2, b: 3 })).toBe('5');
   expect((await ask('GET', '/api/python-tools')).value.tools[0]).toMatchObject({ isLive: true });
 
+  // It went into one gateway, and can be switched off and on there without another deploy.
+  const now = async () => (await ask('GET', '/api/gateways')).value;
+  await ask('PUT', '/api/gateways', { name: 'Second', tools: [] });
+  expect((await now()).map(({ tools }: { tools: object[] }) => tools)).toEqual([
+    [{ pluginId: 'custom-add' }],
+    [],
+  ]);
+  const check = '/api/servers/custom-add/check?gatewayId=';
+  expect((await ask('POST', check + main.id)).value).toEqual({ tools: 1 });
+  expect((await ask('POST', check + (await now())[1].id)).status).toBe(400);
+  await ask('PUT', '/api/gateways', { ...main, tools: [] });
+  await ask('POST', `${path}/deploy`);
+  expect(await helper.tools()).toEqual([]);
+  await ask('PUT', '/api/gateways', { ...main, tools: [{ pluginId: 'custom-add' }] });
+  expect(await helper.tools()).toHaveLength(1);
+
   await ask('POST', `${path}/withdraw`);
   expect(await helper.tools()).toEqual([]);
+  await ask('DELETE', path);
+  expect((await now())[0].tools).toEqual([]);
   await helper.close();
+});
+
+test('what had all tools in Python at once has each of them after an update', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'netro-gateway-'));
+  const open = () => Home.open({ folder, onProblem: () => {} });
+  let home = await open();
+  await home.python.save('add_up', 'def run():\n    """Adds."""', 'read');
+  await home.python.deploy('add_up');
+  const services = [{ serviceId: 'my-tools' }];
+  await home.change((setup) => ({ ...setup, gateways: [{ id: '1', name: 'Main', services }] }));
+  await home.keys.add('Helper', '1', [{ serviceId: 'my-tools', tool: 'add_up' }]);
+
+  home = await open();
+  expect(home.setup.gateways[0]!.services).toEqual([{ serviceId: 'custom-add-up' }]);
+  expect((await home.keys.list())[0]!.tools).toEqual([
+    { serviceId: 'custom-add-up', tool: 'add_up' },
+  ]);
+  await rm(folder, { recursive: true, force: true, maxRetries: 5 });
 });
 
 test('a sign-in that was not started here is refused', async () => {

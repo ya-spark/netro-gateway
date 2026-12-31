@@ -139,6 +139,14 @@ export class Gateways {
     return found;
   }
 
+  /** Connects to a service afresh, and says how many tools it has, or why it does not work. */
+  async check(serviceId: string, accountId?: string): Promise<number> {
+    const service = this.options.services().find(({ id }) => id === serviceId);
+    if (!service) throw new GatewayFailure('not_found', 'That service is no longer there.');
+    await this.close(serviceId, accountId);
+    return (await this.list(service, accountId)).length;
+  }
+
   /** Uses a tool that `tools` or `find` gave for this agent. Nothing is ever tried twice. */
   async call(
     { serviceId, accountId, tool }: Pick<GatewayTool, 'serviceId' | 'accountId' | 'tool'>,
