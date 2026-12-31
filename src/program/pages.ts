@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { readCookie, writeCookie } from '#auth';
+import { readCookie, standard, writeCookie } from '#auth';
 import type { SignInState } from '@netro-auth/core/pages';
 import { z } from 'zod';
 import { GatewayFailure } from '../failure.js';
@@ -32,7 +32,9 @@ const name = z.string().trim().min(1).max(60);
 const effect = z.enum(['read', 'change', 'run', 'erase']);
 const code = z.string().max(200_000);
 const most = 500_000;
-const password = z.object({ password: z.string().max(200) });
+const password = z.string().max(200);
+const signInShape = z.object({ username: z.string().max(200).exactOptional(), password });
+const changeShape = z.object({ current: password.exactOptional(), password });
 
 /** The pages know four kinds, and show every other as the nearest one that is not less. */
 const shown: Record<Effect, ToolEffect> = {
@@ -177,37 +179,41 @@ async function door(
   // Always without `Secure`, because the pages are only on this computer.
   const enter = (token: string) =>
     Response.json({}, { headers: { 'Set-Cookie': writeCookie(cookie, token, false) } });
+  const no = ({ refused, retryAfter }: { refused: string; retryAfter?: number }) =>
+    retryAfter === undefined
+      ? refuse(401, refused)
+      : refuse(429, refused, { 'Retry-After': `${retryAfter}` });
   switch (asked) {
     case 'GET /api/auth': {
       const session = await owner.sessions.find(token);
       const state: SignInState = {
         signedIn: session !== undefined,
         mustChange: session?.mustChange === true,
+        ...(!session &&
+          (await owner.isStandard()) && {
+            hint: `First time here? The username is "${standard.username}" and the password is "${standard.password}". You then choose your own.`,
+          }),
       };
-      if (!session && !(await owner.hasPassword())) {
-        state.hint =
-          'First time here? The password is in the window where Netro Gateway started. You then choose your own.';
-      }
       return Response.json(state);
     }
     case 'POST /api/auth/sign-in': {
-      const result = await owner.signIn(password.parse(await bodyOf(request)).password);
-      if (result.ok) return enter(result.token);
-      const { refused, retryAfter } = result;
-      if (retryAfter === undefined) return refuse(401, refused);
-      return refuse(429, refused, { 'Retry-After': `${retryAfter}` });
+      const result = await owner.check(signInShape.parse(await bodyOf(request)));
+      return result.ok ? enter(await owner.newSession(result.mustChange)) : no(result);
     }
     case 'POST /api/auth/sign-out':
       await owner.sessions.end(token);
       return enter('');
-    /** Only for the first password. A forgotten one is reset from the command line. */
+    /** Asks for the password now, so that an open browser is not enough to change it. */
     case 'POST /api/auth/password': {
-      const wanted = password.parse(await bodyOf(request)).password;
       const session = await owner.sessions.find(token);
-      if (!session?.mustChange || (await owner.hasPassword())) {
-        return refuse(403, 'The first password has already been changed.');
+      if (!session) return refuse(401, 'Sign in first.');
+      const wanted = changeShape.parse(await bodyOf(request));
+      // Otherwise it was typed a moment ago.
+      if (!session.mustChange) {
+        const result = await owner.check({ password: wanted.current ?? '' });
+        if (!result.ok) return no(result);
       }
-      await owner.setPassword(wanted);
+      await owner.setPassword(wanted.password);
       return enter(await owner.newSession());
     }
     default:

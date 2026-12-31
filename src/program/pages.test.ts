@@ -15,7 +15,6 @@ let mail: Served;
 let stop: AbortController;
 let running: Promise<void>;
 let log: string[];
-let first: string;
 let base: string;
 let cookie: string;
 
@@ -30,12 +29,13 @@ beforeEach(async () => {
     signal: stop.signal,
     terminal: { say: (text) => log.push(text), secret: async () => '' },
   });
-  await expect.poll(() => log.join('\n'), { timeout: 10_000 }).toContain('with the password');
-  first = /with the password (\S+)/.exec(log.join('\n'))![1]!;
+  await expect
+    .poll(() => log.join('\n'), { timeout: 10_000 })
+    .toContain('with the password "netro"');
   base = /pages, on this computer: (\S+)/.exec(log.join('\n'))![1]!;
   cookie = '';
-  await enter('sign-in', first);
-  await enter('password', 'my own password');
+  await enter('sign-in', { username: 'netro', password: 'netro' });
+  await enter('password', { password: 'my own password' });
 });
 afterEach(async () => {
   stop.abort();
@@ -45,11 +45,11 @@ afterEach(async () => {
 });
 
 /** Signs in, and keeps what the browser would. */
-const enter = async (path: string, password: string) => {
+const enter = async (path: string, body: object) => {
   const answer = await fetch(`${base}/api/auth/${path}`, {
     method: 'POST',
     headers: { Cookie: cookie },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify(body),
   });
   const set = answer.headers.get('set-cookie');
   if (set !== null) cookie = set.split(';')[0]!;
@@ -87,21 +87,32 @@ test('only the person with the password gets in', async () => {
   expect(status).toBe(403);
 });
 
-test('the first password is only good for choosing another', async () => {
-  // It was changed before this test.
-  expect((await ask('GET', '/api/auth')).value).toEqual({ signedIn: true, mustChange: false });
-  expect(await enter('password', 'yet another one')).toBe(403);
+test('the password can be changed', async () => {
+  // The standard one was changed before this test.
+  const signIn = (password: string, username = 'netro') => enter('sign-in', { username, password });
+  const state = async () => (await ask('GET', '/api/auth')).value;
+  expect(await state()).toEqual({ signedIn: true, mustChange: false });
+  const before = cookie;
+  const password = 'yet another one';
+  expect(await enter('password', { password })).toBe(401);
+  expect(await enter('password', { current: 'wrong', password })).toBe(401);
+  expect(await enter('password', { current: 'my own password', password: 'short' })).toBe(400);
+  expect(await enter('password', { current: 'my own password', password })).toBe(200);
+  expect((await ask('GET', '/api/gateways')).status).toBe(200);
+  // Whoever was signed in before is not any more.
+  expect((await ask('GET', '/api/gateways', undefined, { Cookie: before })).status).toBe(401);
+
   expect((await ask('POST', '/api/auth/sign-out')).status).toBe(200);
   expect((await ask('GET', '/api/gateways')).status).toBe(401);
   cookie = '';
-  expect((await ask('GET', '/api/auth')).value).toEqual({ signedIn: false, mustChange: false });
-  expect(await enter('sign-in', first)).toBe(401);
-  expect(await enter('sign-in', 'my own password')).toBe(200);
-  expect((await ask('GET', '/api/gateways')).status).toBe(200);
+  expect(await state()).toEqual({ signedIn: false, mustChange: false });
+  expect(await enter('password', { current: password, password: 'my own password' })).toBe(401);
+  expect(await signIn('netro')).toBe(401);
+  expect(await signIn(password, 'sam')).toBe(401);
+  expect(await signIn(password)).toBe(200);
   cookie = '';
-  for (let i = 0; i < 5; i++) expect(await enter('sign-in', 'guess')).toBe(401);
-  await enter('sign-in', 'guess');
-  expect(await enter('sign-in', 'my own password')).toBe(429);
+  for (let i = 0; i < 6; i++) await signIn('guess');
+  expect(await signIn(password)).toBe(429);
 });
 
 test('before a password is chosen, nothing else works', async () => {
@@ -116,12 +127,13 @@ test('before a password is chosen, nothing else works', async () => {
   });
   base = pages.url;
   cookie = '';
-  expect((await ask('GET', '/api/auth')).value).toMatchObject({
+  expect((await ask('GET', '/api/auth')).value).toEqual({
     signedIn: false,
-    hint: expect.any(String),
+    mustChange: false,
+    hint: expect.stringContaining('"netro"'),
   });
-  expect(await enter('password', 'my own password')).toBe(403);
-  expect(await enter('sign-in', home.owner.first)).toBe(200);
+  expect(await enter('password', { password: 'my own password' })).toBe(401);
+  expect(await enter('sign-in', { username: 'netro', password: 'netro' })).toBe(200);
   expect((await ask('GET', '/api/auth')).value).toEqual({ signedIn: true, mustChange: true });
   expect((await ask('GET', '/api/gateways')).status).toBe(401);
   await pages.close();

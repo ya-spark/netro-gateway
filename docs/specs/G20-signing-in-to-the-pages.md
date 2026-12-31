@@ -7,7 +7,7 @@ Whoever sets up the program signs in to its pages, as in NetroBot, and with the 
 
 ## What it does
 
-- There is one user, the owner, with a password. The first password is shown in the window that runs `start`, and only serves to choose another.
+- There is one user, `netro`. The first password is also `netro`, and only serves to choose another. The person can change that one on the pages.
 - After five wrong passwords, each further one has to wait longer.
 - `netro-gateway reset-password` takes a new password and signs everyone out.
 - The checks, the sessions and the forms are in the package `@netro-auth/core`, a built copy of which is in `vendor`. NetroBot uses it too, so a change there reaches both.
@@ -25,4 +25,4 @@ Whoever sets up the program signs in to its pages, as in NetroBot, and with the 
 
 ## Decided while building
 
-- The first password is a new one at each start, and not one that everybody knows. Another user of the computer could otherwise be first.
+- The first password was a random one in the window that runs `start`. On a server nobody sees that window, so it is a standard one now. Another user of the same computer could be first, so choose your own right away.

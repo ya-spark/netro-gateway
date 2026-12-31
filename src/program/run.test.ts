@@ -135,7 +135,6 @@ test('a new password signs everyone out of the pages', async () => {
   const { log } = await start();
   const pages = /pages, on this computer: (\S+)/.exec(log.join('\n'))![1]!;
   await expect.poll(() => log.join('\n')).toContain('with the password');
-  const first = /with the password (\S+)/.exec(log.join('\n'))![1]!;
   const post = (path: string, password: string, cookie = '') =>
     fetch(`${pages}/api/auth/${path}`, {
       method: 'POST',
@@ -143,7 +142,11 @@ test('a new password signs everyone out of the pages', async () => {
       body: JSON.stringify({ password }),
     });
   const cookieOf = (answer: Response) => answer.headers.get('set-cookie')!.split(';')[0]!;
-  const chosen = await post('password', 'my own password', cookieOf(await post('sign-in', first)));
+  const chosen = await post(
+    'password',
+    'my own password',
+    cookieOf(await post('sign-in', 'netro')),
+  );
   const look = async () =>
     (await fetch(`${pages}/api/gateways`, { headers: { Cookie: cookieOf(chosen) } })).status;
   expect(await look()).toBe(200);
@@ -155,7 +158,7 @@ test('a new password signs everyone out of the pages', async () => {
   expect(await look()).toBe(401);
   expect((await post('sign-in', 'my own password')).status).toBe(401);
   expect((await post('sign-in', 'another password')).status).toBe(200);
-  // From now on, nothing shows a first password.
+  // From now on, nothing shows the standard password.
   expect((await start()).log.join('\n')).not.toContain('with the password');
 });
 

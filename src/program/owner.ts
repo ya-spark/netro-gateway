@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import {
   type PasswordPlace,
   PasswordRefused,
@@ -18,10 +17,8 @@ const userId = 'owner';
 
 /** Lets the person into the pages, with their password. */
 export class Owner {
-  /** New at each start, and shown only in the window that started it. */
-  readonly first = randomBytes(9).toString('base64url');
   readonly sessions: Sessions;
-  private readonly passwords = new Passwords({ first: this.first });
+  private readonly passwords = new Passwords();
   private readonly place: PasswordPlace;
 
   constructor(keep: Keep) {
@@ -54,14 +51,13 @@ export class Owner {
     });
   }
 
-  async hasPassword(): Promise<boolean> {
-    return (await this.place.get()) !== undefined;
+  /** Whether the password is still the one that everyone knows. */
+  async isStandard(): Promise<boolean> {
+    return (await this.place.get()) === undefined;
   }
 
-  async signIn(password: string) {
-    const result = await this.passwords.check(this.place, password);
-    if (!result.ok) return result;
-    return { ok: true as const, token: await this.sessions.create(userId, result.mustChange) };
+  check(given: { username?: string; password: string }) {
+    return this.passwords.check(this.place, given);
   }
 
   /** Everyone is signed out, so that the new password is needed everywhere. */
@@ -73,8 +69,8 @@ export class Owner {
     await this.sessions.endAll(userId);
   }
 
-  /** Signs in the one who has just chosen a password. */
-  newSession(): Promise<string> {
-    return this.sessions.create(userId, false);
+  /** For someone whose password was checked. */
+  newSession(mustChange = false): Promise<string> {
+    return this.sessions.create(userId, mustChange);
   }
 }

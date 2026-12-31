@@ -1,4 +1,4 @@
-import { SignInGate, signOut } from '@netro-auth/core/pages';
+import { ChangePassword, SignInGate, signOut } from '@netro-auth/core/pages';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AgentKeys, GatewayPages, PythonTools } from '../pages/index.js';
@@ -32,6 +32,7 @@ function Site() {
         <GatewayPages ended={ended} note={note} guide={guide}>
           <PythonTools />
           <AgentKeys />
+          <ChangePassword />
         </GatewayPages>
       </main>
     </>
