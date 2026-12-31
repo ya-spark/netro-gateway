@@ -213,6 +213,35 @@ main {
   padding: 2.25rem 1.5rem 4rem;
 }
 
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 53rem;
+  margin: 0 auto;
+  padding: 1rem 3rem 0;
+}
+
+/* Before the person is in */
+
+main.welcome {
+  max-width: 30rem;
+}
+
+.brand {
+  margin: 0 0 0.9rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.center {
+  min-height: 100dvh;
+  margin: 0;
+  display: grid;
+  place-content: center;
+  color: var(--quiet);
+}
+
 main h1 + .quiet {
   max-width: 65ch;
   margin: 0 0 1.5rem;
@@ -395,6 +424,10 @@ pre {
 
 .notice {
   margin: 0.75rem 1.5rem 0;
+}
+
+.card .notice {
+  margin-inline: 0;
 }
 
 main > section {

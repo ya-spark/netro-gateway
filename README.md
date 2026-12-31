@@ -37,11 +37,11 @@ npm run build && npm link
 netro-gateway start
 ```
 
-It shows two addresses. One opens your pages, where you connect accounts, write tools and add agents. Each agent gets a key, which is shown once. The other is for the agents. An agent connects to `http://127.0.0.1:8750/mcp`, over MCP, and sends `Authorization: Bearer <key>`. `netro-gateway help` has the commands for doing the same without the pages.
+It shows two addresses. One opens your pages. The first time, sign in with the password it shows, and choose your own. There you connect accounts, write tools and add agents. Each agent gets a key, which is shown once. The other is for the agents. An agent connects to `http://127.0.0.1:8750/mcp`, over MCP, and sends `Authorization: Bearer <key>`. `netro-gateway help` has the commands for doing the same without the pages.
 
 - **Questions:** when a service asks for a yes, such as Google before it sends an email, the window that runs `start` asks you. Without such a window, the answer is no.
 - **Your own tools:** write a function called `run` in Python under **My tools**, test it there, and press **Deploy**. Agents can use it at once. The code can do anything you can on the computer, so it is not a cage.
-- **Your pages** open only on this computer, with the key in the address that `start` shows. Each start makes a new one.
+- **Your pages** open only on this computer, and only with your password. You stay signed in for 30 days. If you forget it, `netro-gateway reset-password` takes a new one and signs everyone out. Agents do not use it, they have their own keys.
 - **Where it is kept:** in `.netro-gateway` in your home folder. Keys are encrypted, but the main key is beside them, so do not share that folder.
 - **NetroBot** uses the library and shows the same pages, so it needs none of this. To use this program from it as well, add it there under **Add an MCP server** with the address above, and give it the key as `Authorization=Bearer <key>`.
 

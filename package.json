@@ -12,6 +12,9 @@
     ".": "./dist/index.js",
     "./pages": "./dist/pages/index.js"
   },
+  "imports": {
+    "#auth": "./dist/auth/index.js"
+  },
   "bin": {
     "netro-gateway": "./dist/program/main.js"
   },
@@ -19,7 +22,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.pages.build.json && vite build src/site --logLevel warn",
+    "build": "node scripts/copy-sign-in.mjs && tsc -p tsconfig.build.json && tsc -p tsconfig.pages.build.json && vite build src/site --logLevel warn",
     "lint": "tsc && tsc -p tsconfig.pages.json && eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
@@ -35,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@netro-auth/core": "file:vendor/netro-auth-core-0.1.0.tgz",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

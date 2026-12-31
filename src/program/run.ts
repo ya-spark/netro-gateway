@@ -29,6 +29,7 @@ const help = `Netro Gateway lets agents use your accounts, such as Gmail and Git
       --tools <a,b,c>                          All it may use. Without this, it can only read
   netro-gateway agents                       The agents that have a key
   netro-gateway remove-agent <name>          Cancels a key at once
+  netro-gateway reset-password               Chooses a new password for your pages
   netro-gateway start                        Lets agents connect, until you stop it. It also
                                              opens pages where you can do all of this
       --port <number>                          Without this, 8750
@@ -232,6 +233,11 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
     say(`The key of "${what}" no longer works.`);
   };
 
+  const resetPassword = async () => {
+    await home.owner.setPassword(await terminal.secret('New password for your pages: '));
+    say('The password is changed. Whoever was signed in has to sign in again.');
+  };
+
   const start = async () => {
     const [port, pagesPort] = [values.port, values['pages-port']].map(portOf) as [number, number];
     const { cert, 'cert-key': certKey, host, names, plain } = values;
@@ -285,7 +291,10 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
         onProblem: say,
         ...(options.site !== undefined && { site: options.site }),
       });
-      say(`Your pages, only for you and on this computer: ${pages.url}`);
+      say(`Your pages, on this computer: ${pages.url}`);
+      if (!(await home.owner.hasPassword())) {
+        say(`Sign in there with the password ${home.owner.first} and choose your own.`);
+      }
       if (!confirm) say('Nobody can be asked here, so what a service asks about is refused.');
       if (!signal.aborted) {
         await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
@@ -303,6 +312,7 @@ export async function run(args: string[], options: RunOptions): Promise<void> {
     agents,
     'add-agent': addAgent,
     'remove-agent': removeAgent,
+    'reset-password': resetPassword,
     services: () => {
       for (const { id, description } of [...knownServices, ...otherGateways]) {
         say(`${id}: ${description}`);

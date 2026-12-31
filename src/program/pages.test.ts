@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { connect } from '../connect.js';
 import { modernMail, serve, type Served } from '../testing/servers.js';
+import { Home } from './home.js';
+import { openPages } from './pages.js';
 import { run } from './run.js';
 
 const toolsServer = fileURLToPath(new URL('../../dist/python/server.js', import.meta.url));
@@ -13,7 +15,7 @@ let mail: Served;
 let stop: AbortController;
 let running: Promise<void>;
 let log: string[];
-let opened: string;
+let first: string;
 let base: string;
 let cookie: string;
 
@@ -28,11 +30,12 @@ beforeEach(async () => {
     signal: stop.signal,
     terminal: { say: (text) => log.push(text), secret: async () => '' },
   });
-  await expect.poll(() => log.join('\n'), { timeout: 10_000 }).toContain('/open?key=');
-  opened = /http\S+key=\S+/.exec(log.join('\n'))![0];
-  base = new URL(opened).origin;
-  const answer = await fetch(opened, { redirect: 'manual' });
-  cookie = answer.headers.get('set-cookie')!.split(';')[0]!;
+  await expect.poll(() => log.join('\n'), { timeout: 10_000 }).toContain('with the password');
+  first = /with the password (\S+)/.exec(log.join('\n'))![1]!;
+  base = /pages, on this computer: (\S+)/.exec(log.join('\n'))![1]!;
+  cookie = '';
+  await enter('sign-in', first);
+  await enter('password', 'my own password');
 });
 afterEach(async () => {
   stop.abort();
@@ -41,6 +44,17 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true, maxRetries: 5 });
 });
 
+/** Signs in, and keeps what the browser would. */
+const enter = async (path: string, password: string) => {
+  const answer = await fetch(`${base}/api/auth/${path}`, {
+    method: 'POST',
+    headers: { Cookie: cookie },
+    body: JSON.stringify({ password }),
+  });
+  const set = answer.headers.get('set-cookie');
+  if (set !== null) cookie = set.split(';')[0]!;
+  return answer.status;
+};
 const ask = async (method: string, path: string, body?: unknown, headers = {}) => {
   const answer = await fetch(base + path, {
     method,
@@ -56,13 +70,13 @@ const agent = (url: string, key: string) =>
     { credentials: async () => ({ Authorization: `Bearer ${key}` }) },
   );
 
-test('only the person who started it gets in', async () => {
+test('only the person with the password gets in', async () => {
   expect((await ask('GET', '/api/gateways')).status).toBe(200);
   expect((await ask('GET', '/api/gateways', undefined, { Cookie: '' })).status).toBe(401);
   expect((await ask('GET', '/api/gateways', undefined, { Cookie: `${cookie}x` })).status).toBe(401);
   const from = { Origin: 'https://evil.example.com' };
   expect((await ask('PUT', '/api/gateways', { name: 'x', tools: [] }, from)).status).toBe(403);
-  expect((await fetch(`${base}/open?key=wrong`)).status).toBe(403);
+  expect((await ask('POST', '/api/auth/sign-in', { password: 'x' }, from)).status).toBe(403);
   // A page of another website that has pointed its name at this computer.
   const { request } = await import('node:http');
   const status = await new Promise((resolve) =>
@@ -71,6 +85,47 @@ test('only the person who started it gets in', async () => {
       .end(),
   );
   expect(status).toBe(403);
+});
+
+test('the first password is only good for choosing another', async () => {
+  // It was changed before this test.
+  expect((await ask('GET', '/api/auth')).value).toEqual({ signedIn: true, mustChange: false });
+  expect(await enter('password', 'yet another one')).toBe(403);
+  expect((await ask('POST', '/api/auth/sign-out')).status).toBe(200);
+  expect((await ask('GET', '/api/gateways')).status).toBe(401);
+  cookie = '';
+  expect((await ask('GET', '/api/auth')).value).toEqual({ signedIn: false, mustChange: false });
+  expect(await enter('sign-in', first)).toBe(401);
+  expect(await enter('sign-in', 'my own password')).toBe(200);
+  expect((await ask('GET', '/api/gateways')).status).toBe(200);
+  cookie = '';
+  for (let i = 0; i < 5; i++) expect(await enter('sign-in', 'guess')).toBe(401);
+  await enter('sign-in', 'guess');
+  expect(await enter('sign-in', 'my own password')).toBe(429);
+});
+
+test('before a password is chosen, nothing else works', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'netro-gateway-'));
+  const home = await Home.open({ folder, onProblem: () => {} });
+  const pages = await openPages({
+    home,
+    agentsUrl: '',
+    port: 0,
+    problemOf: () => undefined,
+    onProblem: () => {},
+  });
+  base = pages.url;
+  cookie = '';
+  expect((await ask('GET', '/api/auth')).value).toMatchObject({
+    signedIn: false,
+    hint: expect.any(String),
+  });
+  expect(await enter('password', 'my own password')).toBe(403);
+  expect(await enter('sign-in', home.owner.first)).toBe(200);
+  expect((await ask('GET', '/api/auth')).value).toEqual({ signedIn: true, mustChange: true });
+  expect((await ask('GET', '/api/gateways')).status).toBe(401);
+  await pages.close();
+  await rm(folder, { recursive: true, force: true, maxRetries: 5 });
 });
 
 test('a server is added, connected and given to an agent on the pages', async () => {
