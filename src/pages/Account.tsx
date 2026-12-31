@@ -23,7 +23,8 @@ function rememberPlace() {
 
 /** Read as soon as the page is there, and only once. */
 export function takePlace(): string | undefined {
-  if (typeof sessionStorage === 'undefined') return undefined;
+  // Outside a browser, Node.js has one of the two.
+  if (typeof sessionStorage === 'undefined' || typeof location === 'undefined') return undefined;
   const place = sessionStorage.getItem(placeKey) ?? undefined;
   sessionStorage.removeItem(placeKey);
   // Whoever gave up on the sign-in and opened something else is left there.
