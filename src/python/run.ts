@@ -68,8 +68,15 @@ export async function runPython(
   });
   const kill = () => {
     try {
-      if (isGroup && child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
-      else child.kill('SIGKILL');
+      if (child.pid === undefined) return;
+      if (isGroup) process.kill(-child.pid, 'SIGKILL');
+      else if (child.exitCode === null && child.signalCode === null) {
+        // Windows has no such groups, and would leave running what the code started.
+        const tree = ['/pid', String(child.pid), '/T', '/F'];
+        spawn('taskkill', tree, { stdio: 'ignore', windowsHide: true }).on('error', () =>
+          child.kill('SIGKILL'),
+        );
+      }
     } catch {
       // It has just ended by itself.
     }
