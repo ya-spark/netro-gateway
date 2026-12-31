@@ -161,7 +161,8 @@ PORTS["http"] = ${port}
     'http://[::ffff:10.0.0.1]/',
     'http://[64:ff9b::7f00:1]/',
   ]) {
-    expect((await read(url)).problem, url).toContain('not on the public internet');
+    // Windows does not know the short spellings, so there it is no website at all.
+    expect((await read(url)).problem, url).toMatch(/not on the public internet|no website called/);
   }
   expect((await read('file:///etc/passwd')).problem).toContain('address of a website');
   expect((await read('http://8.8.8.8:8443/')).problem).toContain('usual ports');
