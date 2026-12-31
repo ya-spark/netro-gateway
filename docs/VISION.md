@@ -22,7 +22,7 @@ It is one part of Netro. The [vision for all of Netro](https://github.com/ya-spa
 ## What it is not
 
 - **Not a place where permissions are decided.** The runtime does that, so there is one set of rules. The gateway tells it what a tool does, and never lets a call through that was not asked for.
-- **Not a server you have to run.** It is a library inside the product. Offering a gateway to other apps is an option that is off until you turn it on.
+- **Not a server you have to run.** In NetroBot it is a library inside the product. Running it on its own, for other agents, is a choice.
 - **Not our own copy of every service.** When a service has an official MCP server, we use that one.
 - **Not tied to one product.** It knows nothing about Netro Assistant or Netro Code.
 

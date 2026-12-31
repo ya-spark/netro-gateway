@@ -14,8 +14,7 @@ Agents that are not ours can connect to a gateway over the network. Our own prod
 
 ## Not in it
 
-- **NetroBot.** It uses only the library, and does not listen on the network.
-- Something that runs this for other agents, with a place to manage their keys. What that is has not been decided.
+A program that runs this, with a place to manage the keys. That is G17. NetroBot itself does not listen on the network.
 
 ## Done when
 

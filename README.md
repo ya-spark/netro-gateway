@@ -27,9 +27,28 @@ await gateways.call(tools[0], { text: 'Hello' }, { ask });
 - `keep` stores the keys, and must encrypt them.
 - `ask` shows the person a question from the service, and gives back the answer.
 
-## Let other agents connect
+## Run it on its own
 
-Other agents can use a gateway over the network, as an MCP server over HTTP. The product decides whether to listen at all.
+It is also a program, for agents that connect over the network. It has its own accounts, apart from those of any product.
+
+```sh
+npm run build && npm link
+
+netro-gateway connect github
+netro-gateway tools
+netro-gateway add-agent "My agent" --tools issue_read,search_issues
+netro-gateway start
+```
+
+`add-agent` shows a key once. The agent connects to `http://127.0.0.1:8750/mcp`, over MCP, and sends `Authorization: Bearer <key>`. `netro-gateway help` has every command.
+
+- **Questions:** when a service asks for a yes, such as Google before it sends an email, the window that runs `start` asks you. Without such a window, the answer is no.
+- **Where it is kept:** in `.netro-gateway` in your home folder. Keys are encrypted, but the main key is beside them, so do not share that folder.
+- **NetroBot** uses the library, and needs none of this. To use this program from it as well, add it there under **Add an MCP server** with the address above, and give it the key as `Authorization=Bearer <key>`.
+
+## Let other agents connect to a product
+
+A product can do the same with the accounts it already has. It decides whether to listen at all.
 
 ```ts
 import { AppKeys, listen } from '@netro-gateway/core';

@@ -35,7 +35,10 @@ Arrows go one way. The gateway never imports anything from the runtime or a prod
 | Gateway | A named group of services, each with one account. Agents are linked to gateways |
 | Tool facts | What we checked about a tool: its effect, who it sends to, and whether it returns text written by others |
 
-Netro's own products use the gateway as a library, in the same process. Other agents connect to it over the network, as an MCP server over HTTP. Both reach the same accounts.
+There are two ways to use it:
+
+- **As a library**, in the same process. This is what NetroBot does by default.
+- **As a program of its own**, `netro-gateway`, which agents connect to over the network, as an MCP server over HTTP. It is for agents that are not ours, and NetroBot can use it too, like any MCP server. It has its own accounts.
 
 ## Who does what
 

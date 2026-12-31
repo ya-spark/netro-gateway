@@ -11,6 +11,9 @@
   "exports": {
     ".": "./dist/index.js"
   },
+  "bin": {
+    "netro-gateway": "./dist/program/main.js"
+  },
   "files": [
     "dist"
   ],

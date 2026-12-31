@@ -38,6 +38,7 @@ Everything the Gateways page does now, as a library any product can use.
 | [G14 Other gateways](docs/specs/G14-other-gateways.md) | n8n can be used beside our own gateway, and adding another one takes a short description | netro-gateway, netro-runtime, netrobot | G10 | Done |
 | G15 Names in questions | When an agent asks to run a workflow, you see its name and not only its ID, and can allow just that one for next time | netro-gateway, netro-runtime, netrobot | G14 | Done |
 | [G16 Over the network](docs/specs/G16-over-the-network.md) | Other agents can connect over the network, each with its own key and only the tools chosen for it | netro-gateway | G11 | Done |
+| [G17 A program of its own](docs/specs/G17-a-program-of-its-own.md) | Runs without any product, so that other agents can connect to it | netro-gateway | G16 | Done |
 
 ## Later
 
