@@ -3,7 +3,7 @@ import { GatewayFailure } from '../failure.js';
 import { type Gateway, Gateways } from '../gateways.js';
 import { knownServices } from '../known/index.js';
 import { AppKeys } from '../offer.js';
-import { PythonTools } from '../python/tools.js';
+import { oldPythonServiceId, pythonServiceId, PythonTools } from '../python/tools.js';
 import type { Service } from '../services.js';
 import { type Keep, SignIns } from '../sign-ins.js';
 import { Book, keepInFolder, type Setup } from './folder.js';
@@ -52,7 +52,33 @@ export class Home {
       new PythonTools(join(folder, 'tools')),
     );
     await home.refresh();
+    await home.split();
     return home;
+  }
+
+  /**
+   * Older versions had one service with every tool in Python. Whoever had that gets each of those
+   * tools instead, once.
+   */
+  private async split(): Promise<void> {
+    const isOld = ({ serviceId }: { serviceId: string }) => serviceId === oldPythonServiceId;
+    if (!this.setup.gateways.some(({ services }) => services.some(isOld))) return;
+    for (const { id, tools } of await this.keys.list()) {
+      if (!tools?.some(isOld)) continue;
+      const next = tools.map((one) =>
+        isOld(one) ? { ...one, serviceId: pythonServiceId(one.tool) } : one,
+      );
+      await this.keys.change(id, next);
+    }
+    // Last, so that it is all done again if this did not get to the end.
+    const mine = this.mine.map(({ id }) => ({ serviceId: id }));
+    await this.change((setup) => ({
+      ...setup,
+      gateways: setup.gateways.map((one) => ({
+        ...one,
+        services: one.services.flatMap((link) => (isOld(link) ? mine : [link])),
+      })),
+    }));
   }
 
   get setup(): Setup {
@@ -66,7 +92,7 @@ export class Home {
   /** Takes over what another command, or a person on the pages, has changed. */
   async refresh(): Promise<void> {
     await this.book.read();
-    this.mine = [await this.python.service(this.options.toolsServer)];
+    this.mine = await this.python.services(this.options.toolsServer);
     const now = new Map(this.services().map((one) => [one.id, JSON.stringify(one)]));
     const { seen } = this;
     this.seen = now;

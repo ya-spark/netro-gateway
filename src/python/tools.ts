@@ -25,8 +25,12 @@ const shape = z.object({
 });
 export type PythonTool = z.infer<typeof shape>;
 
-/** The id of the service that has these tools. */
-export const pythonServiceId = 'my-tools';
+/** Each tool is a service of its own, so that a gateway can have some of them. */
+export const pythonServiceId = (name: string) => `custom-${name.replaceAll('_', '-')}`;
+/** What had all of them at once, in older versions. */
+export const oldPythonServiceId = 'my-tools';
+/** The file that a gateway starts. It takes the folder, and the name of the one tool to offer. */
+export const pythonServer = fileURLToPath(new URL('./server.js', import.meta.url));
 
 /** Tools that a person writes in Python. What they change is not used until they put it live. */
 export class PythonTools {
@@ -98,19 +102,23 @@ export class PythonTools {
     return value ?? null;
   }
 
-  /** What a gateway connects to. `server` is the file that runs, for tests. */
-  async service(server = fileURLToPath(new URL('./server.js', import.meta.url))): Promise<Service> {
-    const tools = (await this.list()).flatMap(({ name, live }) => (live ? [{ name, live }] : []));
-    const version = createHash('sha256').update(JSON.stringify(tools)).digest('hex');
-    return {
-      id: pythonServiceId,
-      name: 'My tools',
-      description: 'Tools you wrote yourself, in Python.',
-      // With another version of the tools, it is another command, so it is started again.
-      server: { command: 'node', args: [server, this.folder, version] },
-      tools: Object.fromEntries(tools.map(({ name, live: { effect } }) => [name, { effect }])),
-      onlyThese: true,
-    };
+  /** What gateways connect to, for each tool that is live. `server` is what runs, for tests. */
+  async services(server = pythonServer): Promise<Service[]> {
+    return (await this.list()).flatMap(({ name, live }) => {
+      if (!live) return [];
+      const version = createHash('sha256').update(JSON.stringify(live)).digest('hex');
+      return [
+        {
+          id: pythonServiceId(name),
+          name,
+          description: live.description,
+          // With another version of the tool, it is another command, so it is started again.
+          server: { command: 'node', args: [server, this.folder, name, version] },
+          tools: { [name]: { effect: live.effect } },
+          onlyThese: true,
+        },
+      ];
+    });
   }
 
   private get work() {

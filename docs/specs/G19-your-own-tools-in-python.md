@@ -9,7 +9,7 @@ You write a tool in Python on the pages, test it there, and deploy it so that ag
 
 - A tool is one function called `run`. Its inputs and the text under it become what an agent sees.
 - **Test** runs what is in the editor, and shows what it gave back, what it printed, or the line that went wrong.
-- **Deploy** puts what is saved live, in the service **My tools**. If no gateway has that yet, the first one gets it. Changes after that are used only when they are deployed too.
+- **Deploy** puts what is saved live, as a service of its own, and switches it on in the gateway that it was deployed from. Other gateways can switch it on too. Changes after that are used only when they are deployed too.
 - The person says what the tool does, such as only reading, and permissions go by that.
 
 ## Not in it

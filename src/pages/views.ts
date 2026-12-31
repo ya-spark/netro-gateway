@@ -5,10 +5,11 @@
  * - `PUT /api/gateways` and `DELETE /api/gateways/:id`
  * - `POST /api/other-gateways`, `POST /api/servers` and `DELETE /api/servers/:id`
  * - `PUT /api/servers/:id/account-key`, `/key`, `/app` and `/effect`
- * - `POST /api/servers/:id/sign-in` and `/disconnect`, and `GET /api/servers/:id/saved`
+ * - `POST /api/servers/:id/sign-in`, `/disconnect` and `/check`, and `GET /api/servers/:id/saved`
  * - `GET` and `POST /api/agent-keys`, `DELETE /api/agent-keys/:id` and
  *   `GET /api/gateways/:id/offered`, only for `AgentKeys`
- * - `/api/python-tools`, only for `PythonTools`
+ * - `/api/python-tools`, for the tools that the person writes. `/deploy?gatewayId=` switches a new
+ *   one on in that gateway
  */
 export type ToolEffect = 'read' | 'change' | 'run' | 'erase';
 
@@ -21,6 +22,8 @@ export interface ServerView {
   added: boolean;
   /** Which kind of other gateway it is, if it is one. */
   otherGateway?: string;
+  /** The name of the tool in Python that it is, if it is one. */
+  customTool?: string;
   tools: { name: string; description: string; effect?: ToolEffect }[];
   problem?: string;
   /** For one that needs an account. */
@@ -78,6 +81,8 @@ export interface OfferedTool {
 /** A tool that the person writes in Python. */
 export interface PythonToolView {
   name: string;
+  /** What a gateway has of it, once it has been live. */
+  serverId?: string;
   code: string;
   effect: ToolEffect;
   /** Whether agents can use it now. */

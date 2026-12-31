@@ -260,7 +260,7 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
   const gatewayOf = (query: URLSearchParams, serviceId: string) => {
     const gateway = home.gateway(query.get('gatewayId') ?? '');
     if (!gateway.services.some((one) => one.serviceId === serviceId)) {
-      throw new GatewayFailure('invalid', 'Add it to the gateway and save first.');
+      throw new GatewayFailure('invalid', 'Switch it on in the gateway first.');
     }
     return gateway;
   };
@@ -295,6 +295,7 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
     const connected = new Set(
       links.flatMap(({ serviceId, accountId }) => (accountId === undefined ? [] : [serviceId])),
     );
+    const customTools = await python.list();
     return Promise.all(
       home.services().map(async (service): Promise<ServerView> => {
         const { id, name, description, signIn } = service;
@@ -305,8 +306,14 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
           description,
           added: isAdded(id),
           ...(otherGateway !== undefined && { otherGateway }),
-          tools: Object.keys(service.tools ?? {}).map((name) => ({ name, description: '' })),
+          tools: Object.entries(service.tools ?? {}).map(([name, { effect }]) => ({
+            name,
+            description: '',
+            effect: shown[effect],
+          })),
         };
+        const custom = customTools.find((tool) => pythonServiceId(tool.name) === id);
+        if (custom) view.customTool = custom.name;
         if (signIn) {
           const spec = 'oauth' in signIn ? signIn.oauth : 'key' in signIn ? signIn.key : undefined;
           view.signIn = {
@@ -344,8 +351,10 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
     freeName(name, id);
     const services = [];
     for (const { pluginId, keys } of tools) {
-      home.service(pluginId);
-      let accountId = before?.services.find(({ serviceId }) => serviceId === pluginId)?.accountId;
+      const link = before?.services.find(({ serviceId }) => serviceId === pluginId);
+      // A tool in Python that is not offered now stays where it was.
+      if (!link) home.service(pluginId);
+      let accountId = link?.accountId;
       if (Object.keys(keys).length > 0) {
         needAdded(pluginId);
         accountId = await signIns.add(pluginId, keys);
@@ -368,6 +377,7 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
     live,
   }: Awaited<ReturnType<typeof python.list>>[number]): PythonToolView => ({
     name,
+    serverId: pythonServiceId(name),
     code,
     effect: shown[effect],
     isLive: live !== undefined,
@@ -532,6 +542,14 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
       /^\/api\/servers\/([^/]+)\/disconnect$/,
       async ({ id, query }) => home.link(gatewayOf(query, id).id, id),
     ],
+    [
+      'POST',
+      /^\/api\/servers\/([^/]+)\/check$/,
+      async ({ id, query }) => {
+        const link = gatewayOf(query, id).services.find(({ serviceId }) => serviceId === id);
+        return { tools: await gateways.check(id, link?.accountId) };
+      },
+    ],
 
     [
       'GET',
@@ -626,14 +644,14 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
     [
       'POST',
       /^\/api\/python-tools\/([^/]+)\/deploy$/,
-      async ({ id }) => {
+      async ({ id, query }) => {
+        const wasLive = (await python.get(id))?.live !== undefined;
+        const wanted = query.get('gatewayId');
+        const gateway = wanted === null ? await first() : home.gateway(wanted);
         await python.deploy(id);
-        const isIn = home.setup.gateways.some(({ services }) =>
-          services.some(({ serviceId }) => serviceId === pythonServiceId),
-        );
-        // Live means that an agent can reach it, so it has to be in some gateway.
-        if (isIn) await home.refresh();
-        else await home.link((await first()).id, pythonServiceId);
+        await home.refresh();
+        // From then on, the person switches it on and off themselves.
+        if (!wasLive) await home.link(gateway.id, pythonServiceId(id));
       },
     ],
     [
@@ -648,6 +666,7 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
       'DELETE',
       /^\/api\/python-tools\/([^/]+)$/,
       async ({ id }) => {
+        await home.remove(pythonServiceId(id));
         await python.delete(id);
         await home.refresh();
       },
