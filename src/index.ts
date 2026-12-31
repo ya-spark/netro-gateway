@@ -8,3 +8,4 @@ export * from './known/index.js';
 export * from './offer.js';
 export * from './listen.js';
 export * from './python/tools.js';
+export { findPython } from './python/run.js';
