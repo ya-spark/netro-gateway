@@ -21,6 +21,7 @@ import type {
 } from '../pages/views.js';
 import { findPython } from '../python/run.js';
 import { pythonServiceId } from '../python/tools.js';
+import { website } from '../python/website.js';
 import type { Effect, Json } from '../services.js';
 import { answer } from '../web.js';
 import { otherAt, serverAt } from './add.js';
@@ -273,10 +274,14 @@ function work({ home, agentsUrl, problemOf }: PagesOptions) {
   };
   /** There is always one to start with. */
   const first = async () => {
+    // What is there from the start is on in the first one.
+    const services = (await python.list()).flatMap(({ name, live }) =>
+      name === website.name && live ? [{ serviceId: pythonServiceId(name) }] : [],
+    );
     await home.change((setup) =>
       setup.gateways.length > 0
         ? setup
-        : { ...setup, gateways: [{ id: randomUUID(), name: 'Main', services: [] }] },
+        : { ...setup, gateways: [{ id: randomUUID(), name: 'Main', services }] },
     );
     return home.setup.gateways[0]!;
   };

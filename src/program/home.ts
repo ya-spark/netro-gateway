@@ -51,8 +51,11 @@ export class Home {
       new Book(folder),
       new PythonTools(join(folder, 'tools')),
     );
+    const added = await home.python.addFirst();
     await home.refresh();
     await home.split();
+    const [first] = home.setup.gateways;
+    if (added !== undefined && first) await home.link(first.id, pythonServiceId(added));
     return home;
   }
 

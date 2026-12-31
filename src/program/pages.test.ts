@@ -142,7 +142,9 @@ test('before a password is chosen, nothing else works', async () => {
 
 test('a server is added, connected and given to an agent on the pages', async () => {
   const [main] = (await ask('GET', '/api/gateways')).value;
-  expect(main).toMatchObject({ name: 'Main', isDefault: true, tools: [] });
+  const first = [{ pluginId: 'custom-read-website' }];
+  expect(main).toMatchObject({ name: 'Main', isDefault: true, tools: first });
+  await ask('DELETE', '/api/python-tools/read_website');
   const { value: added } = await ask('POST', '/api/servers', { name: 'My mail', url: mail.url });
   const tools = [{ pluginId: added.id, keys: { Authorization: 'sam' } }];
   expect((await ask('PUT', '/api/gateways', { ...main, tools })).status).toBe(200);
@@ -174,6 +176,8 @@ test('a server is added, connected and given to an agent on the pages', async ()
 
 test('a tool in Python goes from a test to an agent', async () => {
   const [main] = (await ask('GET', '/api/gateways')).value;
+  await ask('DELETE', '/api/python-tools/read_website');
+  main.tools = [];
   const { value } = await ask('POST', '/api/agent-keys', { name: 'Helper', gatewayId: main.id });
   const { url } = (await ask('GET', '/api/agent-keys')).value;
   const helper = await agent(url, value.key);
@@ -217,6 +221,7 @@ test('what had all tools in Python at once has each of them after an update', as
   const folder = await mkdtemp(join(tmpdir(), 'netro-gateway-'));
   const open = () => Home.open({ folder, onProblem: () => {} });
   let home = await open();
+  await home.python.delete('read_website');
   await home.python.save('add_up', 'def run():\n    """Adds."""', 'read');
   await home.python.deploy('add_up');
   const services = [{ serviceId: 'my-tools' }];
