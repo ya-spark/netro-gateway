@@ -121,6 +121,43 @@ test('a website is there from the start, and stays as the person leaves it', asy
   expect(await tools.list()).toEqual([]);
 });
 
+test('the website tool gets better on its own, unless the person changed it', async () => {
+  const older = website.code.replace(
+    / +# Without IPv6 here.*\n +if problem is None.*\n +(problem = error)/,
+    '            $1',
+  );
+  await tools.save('read_website', older, 'read');
+  await tools.deploy('read_website');
+  await tools.addFirst();
+  expect(await tools.get('read_website')).toMatchObject({
+    code: website.code,
+    live: { code: website.code },
+  });
+  await tools.save('read_website', `${older}# mine`, 'read');
+  await tools.addFirst();
+  expect((await tools.get('read_website'))?.code).toBe(`${older}# mine`);
+});
+
+test('a website that fails says why, also on a computer without IPv6', async () => {
+  // As if one address has a certificate that is not trusted, and the other cannot be reached.
+  const code = `${website.code}
+class Fake:
+    def __init__(self, family, *_): self.family = family
+    def settimeout(self, _): pass
+    def close(self): pass
+    def connect(self, _):
+        if self.family == socket.AF_INET6: raise OSError(101, "Network is unreachable")
+        raise OSError("certificate verify failed")
+
+socket.socket = Fake
+public_places = lambda host, port: [
+    (family, 1, 6, "", ("", port)) for family in (socket.AF_INET6, socket.AF_INET, socket.AF_INET6)
+]
+`;
+  const { problem } = await tools.test('read_website', code, { url: 'https://example.com' });
+  expect(problem).toContain('certificate verify failed');
+});
+
 test('a website comes back as text, and never from a private network', async () => {
   const pages: Record<string, string> = {
     '/': `<title>Fish &amp; chips</title><nav>Menu</nav><main><h1>Our <b>shop</b></h1>

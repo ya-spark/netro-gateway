@@ -50,7 +50,9 @@ def connect(host: str, port: int, secure: bool, until: float) -> socket.socket:
             return ssl.create_default_context().wrap_socket(plain, server_hostname=host)
         except OSError as error:
             plain.close()
-            problem = error
+            # Without IPv6 here, its addresses fail in a way that says nothing about the website.
+            if problem is None or family == socket.AF_INET:
+                problem = error
     raise ValueError(f"{host} could not be reached: {problem}")
 
 
@@ -234,3 +236,6 @@ def run(url: str, start: int = 0) -> str:
     return "\n".join(lines) + "\n\n" + part
 `,
 } as const;
+
+/** What `website.code` was in older versions, as SHA-256. Who still has it as it was gets the new one. */
+export const olderWebsites = ['1ccab3b49756dae1aea2ae44be77c4377be5687fc138a991e051355846b9500e'];

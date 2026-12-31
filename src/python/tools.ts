@@ -7,7 +7,7 @@ import { GatewayFailure } from '../failure.js';
 import { readText, write } from '../files.js';
 import { effects, type Json, type Service } from '../services.js';
 import { findPython, runPython, type PythonResult } from './run.js';
-import { website } from './website.js';
+import { olderWebsites, website } from './website.js';
 
 const live = z.object({
   code: z.string(),
@@ -110,6 +110,7 @@ export class PythonTools {
   async addFirst(): Promise<string | undefined> {
     const { name, code, effect } = website;
     const state = await readText(this.first);
+    await this.renewFirst();
     if (state === 'live') return undefined;
     const before = await this.get(name);
     const isTheirs = before
@@ -125,6 +126,19 @@ export class PythonTools {
     await mkdir(this.folder, { recursive: true, mode: 0o700 });
     await write(this.first, 'live');
     return isTheirs ? undefined : name;
+  }
+
+  /** Replaces that tool with the newest one, if the person has not changed it. */
+  private async renewFirst(): Promise<void> {
+    const { name, code } = website;
+    const tool = await this.get(name);
+    const isOlder = (old: { code: string }) =>
+      olderWebsites.includes(createHash('sha256').update(old.code).digest('hex'));
+    if (!tool || !isOlder(tool) || (tool.live && !isOlder(tool.live))) return;
+    // Agents keep what works until the new one can go live too.
+    if (tool.live && (await findPython()) === undefined) return;
+    await this.save(name, code, tool.live?.effect ?? tool.effect);
+    if (tool.live) await this.deploy(name);
   }
 
   /** What gateways connect to, for each tool that is live. `server` is what runs, for tests. */

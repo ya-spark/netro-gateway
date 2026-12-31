@@ -1,7 +1,8 @@
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, useMemo, useState } from 'react';
 import { call, useWork } from './call.js';
 import { at, Back, Problem } from './host.js';
 import type { All } from './OneGateway.js';
+import { sampleInput } from './sample.js';
 import type { GatewayView, PythonToolView, ToolEffect } from './views.js';
 import { words } from './words.js';
 
@@ -62,7 +63,10 @@ export function CustomTool(props: {
   const [name, setName] = useState(tool?.name ?? '');
   const [code, setCode] = useState(tool?.code ?? example);
   const [effect, setEffect] = useState<ToolEffect>(tool?.effect ?? 'run');
-  const [input, setInput] = useState(tool ? '{}' : '{"name": "Ada"}');
+  const sample = useMemo(() => sampleInput(code), [code]);
+  /** What the person wrote. Until then, the sample follows the code. */
+  const [ownInput, setOwnInput] = useState<string>();
+  const input = ownInput ?? sample;
   const [busy, setBusy] = useState(false);
   const [tested, setTested] = useState<Tested>();
   const [done, setDone] = useState<string>();
@@ -180,16 +184,28 @@ export function CustomTool(props: {
             {words.testInput}
             <textarea
               className="code"
-              rows={4}
+              rows={Math.min(12, Math.max(4, input.split('\n').length))}
               spellCheck={false}
               value={input}
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => setOwnInput(event.target.value)}
             />
           </label>
+          {input === sample && <p className="quiet">{words.sampleNote}</p>}
           <button type="button" disabled={busy} onClick={test}>
             {busy ? words.testing : words.runTest}
           </button>
-          {tested && <Result tested={tested} />}
+          {input !== sample && (
+            <button
+              type="button"
+              className="second"
+              disabled={busy}
+              onClick={() => setOwnInput(undefined)}
+            >
+              {words.useSample}
+            </button>
+          )}
+          <h3>{words.output}</h3>
+          {tested ? <Result tested={tested} /> : <p className="quiet">{words.noOutput}</p>}
         </div>
       </form>
       <div className="card">
