@@ -1,5 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -7,6 +9,7 @@ import { Gateways } from '../gateways.js';
 import { keepInMemory, SignIns } from '../sign-ins.js';
 import { runPython } from './run.js';
 import { PythonTools } from './tools.js';
+import { website } from './website.js';
 
 // `npm run check` builds it first.
 const server = fileURLToPath(new URL('../../dist/python/server.js', import.meta.url));
@@ -108,3 +111,59 @@ test('what cannot work is not deployed', async () => {
   await expect(tools.deploy('bad')).rejects.toThrow('Say what the tool does');
   await expect(tools.save('../bad', '', 'read')).rejects.toThrow('small letters');
 });
+
+test('a website is there from the start, and stays as the person leaves it', async () => {
+  expect(await tools.addFirst()).toBe('read_website');
+  expect((await tools.get('read_website'))?.live).toMatchObject({ effect: 'read' });
+  expect(await tools.addFirst()).toBeUndefined();
+  await tools.delete('read_website');
+  expect(await tools.addFirst()).toBeUndefined();
+  expect(await tools.list()).toEqual([]);
+});
+
+test('a website comes back as text, and never from a private network', async () => {
+  const pages: Record<string, string> = {
+    '/': `<title>Fish &amp; chips</title><nav>Menu</nav><main><h1>Our <b>shop</b></h1>
+      <p>Open <a href="/">daily</a>.</p><p hidden>Secret</p><script>bad()</script>
+      <table><tr><td>Cod</td><td>9</td></tr><tr><td>Hake</td><td>8</td></tr></table>
+      <p>${'Long. '.repeat(60)}</p></main><footer>Foot</footer>`,
+  };
+  const server = createServer(({ url = '' }, answer) => {
+    if (url === '/away')
+      return answer.writeHead(302, { location: `http://10.0.0.1:${port}/` }).end();
+    answer.setHeader('content-type', 'text/html').end(pages[url]);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  const read = (url: string, more = '') =>
+    tools.test('read_website', website.code + more, { url }, AbortSignal.timeout(20_000));
+  // As if this computer was a website.
+  const here = `
+real = is_public
+is_public = lambda address: address == "127.0.0.1" or real(address)
+PORTS["http"] = ${port}
+`;
+  const { value } = await read(`http://127.0.0.1:${port}/`, here);
+  expect(value).toContain('Fish & chips');
+  expect(value).toContain('# Our shop\n\nOpen daily.\n\nCod | 9\nHake | 8');
+  expect(value).not.toMatch(/Menu|Secret|bad|Foot/);
+  expect((await read(`http://127.0.0.1:${port}/away`, here)).problem).toContain(
+    'not on the public internet',
+  );
+  server.close();
+
+  for (const url of [
+    'http://localhost/',
+    'http://127.1/',
+    'http://2130706433/',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://[::1]/',
+    'http://[::ffff:10.0.0.1]/',
+    'http://[64:ff9b::7f00:1]/',
+  ]) {
+    // Windows does not know the short spellings, so there it is no website at all.
+    expect((await read(url)).problem, url).toMatch(/not on the public internet|no website called/);
+  }
+  expect((await read('file:///etc/passwd')).problem).toContain('address of a website');
+  expect((await read('http://8.8.8.8:8443/')).problem).toContain('usual ports');
+}, 60_000);

@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { GatewayFailure } from '../failure.js';
 import { readText, write } from '../files.js';
 import { effects, type Json, type Service } from '../services.js';
-import { runPython, type PythonResult } from './run.js';
+import { findPython, runPython, type PythonResult } from './run.js';
+import { website } from './website.js';
 
 const live = z.object({
   code: z.string(),
@@ -102,6 +103,30 @@ export class PythonTools {
     return value ?? null;
   }
 
+  /**
+   * Adds the tool that everyone has from the start, and says its name when it went live. This
+   * happens once, so what the person changes or deletes stays so.
+   */
+  async addFirst(): Promise<string | undefined> {
+    const { name, code, effect } = website;
+    const state = await readText(this.first);
+    if (state === 'live') return undefined;
+    const before = await this.get(name);
+    const isTheirs = before
+      ? before.code !== code || before.live !== undefined
+      : state !== undefined;
+    if (!isTheirs) {
+      if (!before) await this.save(name, code, effect);
+      await write(this.first, 'draft');
+      // Python can be put on the computer later.
+      if ((await findPython()) === undefined) return undefined;
+      await this.deploy(name);
+    }
+    await mkdir(this.folder, { recursive: true, mode: 0o700 });
+    await write(this.first, 'live');
+    return isTheirs ? undefined : name;
+  }
+
   /** What gateways connect to, for each tool that is live. `server` is what runs, for tests. */
   async services(server = pythonServer): Promise<Service[]> {
     return (await this.list()).flatMap(({ name, live }) => {
@@ -119,6 +144,10 @@ export class PythonTools {
         },
       ];
     });
+  }
+
+  private get first() {
+    return join(this.folder, 'first.txt');
   }
 
   private get work() {
