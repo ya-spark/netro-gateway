@@ -8,12 +8,14 @@ export const website = {
   effect: 'read',
   code: String.raw`import gzip, http.client, io, ipaddress, re, socket, ssl, time
 from html.parser import HTMLParser
-from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, urlencode, urljoin, urlsplit, urlunsplit
 
-SECONDS = 30
+SECONDS = 20
 MOST_BYTES = 5_000_000
 MOST_TEXT = 40_000
 PORTS = {"http": 80, "https": 443}
+# Runs the JavaScript of a page, where it is installed. It opens only public addresses too.
+BROWSER = ("netro-browser", 6032)
 # Addresses in these can lead to a private one.
 WRAPPED = [ipaddress.ip_network(one) for one in ("64:ff9b::/96", "2002::/16", "2001::/32")]
 
@@ -210,25 +212,56 @@ class Reader(HTMLParser):
         return re.sub(r"\n{3,}", "\n\n", out).strip()
 
 
-def run(url: str, start: int = 0) -> str:
+def read(page: str) -> tuple:
+    reader = Reader()
+    reader.feed(page)
+    reader.close()
+    return " ".join(reader.title.split()), reader.about, reader.text()
+
+
+def after_javascript(url: str) -> str:
+    link = http.client.HTTPConnection(*BROWSER, timeout=25)
+    try:
+        link.request("GET", "/page?" + urlencode({"url": url}))
+        answer = link.getresponse()
+        page = answer.read(MOST_BYTES).decode("utf-8", "replace")
+    except (OSError, http.client.HTTPException):
+        raise ValueError("There is no browser here that could run the JavaScript of the page.") from None
+    finally:
+        link.close()
+    if answer.status != 200:
+        raise ValueError(page)
+    return page
+
+
+def run(url: str, start: int = 0, javascript: bool = False) -> str:
     """Opens a website and gives back its important content as plain text, without menus, forms and
-    code. Give the full address. A long page ends with the "start" to use for the next part."""
+    code. Give the full address. A long page ends with the "start" to use for the next part. A page
+    that is nearly empty without its JavaScript is opened again with it. Set "javascript" to do so
+    for any page, when something is missing."""
     if "://" not in url:
         url = "https://" + url
     url, headers, body = fetch(url.strip())
     kind = headers.get_content_type()
-    title = about = ""
+    title = about = problem = ""
     if kind in ("text/html", "application/xhtml+xml"):
-        reader = Reader()
-        reader.feed(decode(headers, body))
-        reader.close()
-        title, about, text = " ".join(reader.title.split()), reader.about, reader.text()
+        page = decode(headers, body)
+        title, about, text = read(page)
+        if javascript or (len(text) < 500 and "<script" in page.lower()):
+            try:
+                found = read(after_javascript(url))
+                if javascript or len(found[2]) > len(text):
+                    title, about, text = found
+            except ValueError as error:
+                if javascript:
+                    raise
+                problem = f" {error}"
     elif kind.startswith("text/") or kind.endswith(("json", "xml")):
         text = decode(headers, body).strip()
     else:
         raise ValueError(f"That is not a page with text. It is {kind}.")
     if not text:
-        text = "The page has no text. It may only show it in a browser."
+        text = "The page has no text." + problem
     part = text[start : start + MOST_TEXT]
     lines = [line for line in (title, url, about) if line] if start == 0 else [url]
     if start + MOST_TEXT < len(text):
@@ -238,4 +271,7 @@ def run(url: str, start: int = 0) -> str:
 } as const;
 
 /** What `website.code` was in older versions, as SHA-256. Who still has it as it was gets the new one. */
-export const olderWebsites = ['1ccab3b49756dae1aea2ae44be77c4377be5687fc138a991e051355846b9500e'];
+export const olderWebsites = [
+  '1ccab3b49756dae1aea2ae44be77c4377be5687fc138a991e051355846b9500e',
+  '3d577f9c4c4b5ad4c1d87b237e5f643b70806961513522717f8be0f940e6ce96',
+];

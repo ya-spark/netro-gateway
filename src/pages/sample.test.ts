@@ -5,7 +5,11 @@ import { sampleInput } from './sample.js';
 const sample = (code: string) => JSON.parse(sampleInput(code)) as unknown;
 
 test('the tool that is there from the start can be tried at once', () => {
-  expect(sample(website.code)).toEqual({ url: 'https://example.com', start: 0 });
+  expect(sample(website.code)).toEqual({
+    url: 'https://example.com',
+    start: 0,
+    javascript: false,
+  });
 });
 
 test('each input gets a value that fits its name and kind', () => {

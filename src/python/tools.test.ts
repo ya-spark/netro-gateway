@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
@@ -9,7 +10,7 @@ import { Gateways } from '../gateways.js';
 import { keepInMemory, SignIns } from '../sign-ins.js';
 import { runPython } from './run.js';
 import { PythonTools } from './tools.js';
-import { website } from './website.js';
+import { olderWebsites, website } from './website.js';
 
 // `npm run check` builds it first.
 const server = fileURLToPath(new URL('../../dist/python/server.js', import.meta.url));
@@ -122,10 +123,8 @@ test('a website is there from the start, and stays as the person leaves it', asy
 });
 
 test('the website tool gets better on its own, unless the person changed it', async () => {
-  const older = website.code.replace(
-    / +# Without IPv6 here.*\n +if problem is None.*\n +(problem = error)/,
-    '            $1',
-  );
+  const older = 'def run(url: str) -> str:\n    """Reads."""\n    return url\n';
+  olderWebsites.push(createHash('sha256').update(older).digest('hex'));
   await tools.save('read_website', older, 'read');
   await tools.deploy('read_website');
   await tools.addFirst();
@@ -187,6 +186,16 @@ PORTS["http"] = ${port}
   expect((await read(`http://127.0.0.1:${port}/away`, here)).problem).toContain(
     'not on the public internet',
   );
+
+  // A page that says something only after its JavaScript ran.
+  pages['/app'] = '<title>App</title><div id="root"></div><script>show()</script>';
+  const app = `http://127.0.0.1:${port}/app`;
+  expect((await read(app, `${here}BROWSER = ("127.0.0.1", 9)`)).value).toContain(
+    'The page has no text. There is no browser here',
+  );
+  const browser = `${here}BROWSER = ("127.0.0.1", ${port})\n`;
+  pages[`/page?url=${encodeURIComponent(app)}`] = '<title>App</title><h1>Fresh fish</h1>';
+  expect((await read(app, browser)).value).toBe(`App\n${app}\n\n# Fresh fish`);
   server.close();
 
   for (const url of [
