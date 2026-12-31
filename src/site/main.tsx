@@ -1,9 +1,12 @@
+import { SignInGate, signOut } from '@netro-auth/core/pages';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AgentKeys, GatewayPages, PythonTools } from '../pages/index.js';
 import { guide } from './guides.js';
 import './style.css';
 
+const name = 'Netro Gateway';
+const forgot = 'Forgot it? Run "netro-gateway reset-password" on this computer. Nothing is lost.';
 const note =
   'A gateway is a set of tools and accounts. Connect what you need, then add the agents that may use it.';
 
@@ -18,11 +21,25 @@ function Site() {
     return () => removeEventListener('hashchange', changed);
   }, []);
   return (
-    <GatewayPages ended={ended} note={note} guide={guide}>
-      <PythonTools />
-      <AgentKeys />
-    </GatewayPages>
+    <>
+      <header>
+        <b>{name}</b>
+        <button type="button" onClick={() => void signOut()}>
+          Sign out
+        </button>
+      </header>
+      <main>
+        <GatewayPages ended={ended} note={note} guide={guide}>
+          <PythonTools />
+          <AgentKeys />
+        </GatewayPages>
+      </main>
+    </>
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Site />);
+createRoot(document.getElementById('root')!).render(
+  <SignInGate brand={name} forgot={forgot}>
+    <Site />
+  </SignInGate>,
+);

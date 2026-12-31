@@ -19,4 +19,4 @@ Connecting accounts, grouping tools and adding servers looks and works the same 
 
 ## Decided while building
 
-- Whoever has the pages can use every account and run code. So they open only on the same computer, also when agents connect from others, and need a key that is new at each start.
+- Whoever has the pages can use every account and run code. So they open only on the same computer, also when agents connect from others, and need a key that is new at each start. G20 replaced that key with a password.

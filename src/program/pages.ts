@@ -1,8 +1,10 @@
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { readCookie, writeCookie } from '#auth';
+import type { SignInState } from '@netro-auth/core/pages';
 import { z } from 'zod';
 import { GatewayFailure } from '../failure.js';
 import { readData } from '../files.js';
@@ -23,12 +25,14 @@ import type { Effect, Json } from '../services.js';
 import { answer } from '../web.js';
 import { otherAt, serverAt } from './add.js';
 import type { Home } from './home.js';
+import type { Owner } from './owner.js';
 
 const text = z.string().trim().min(1).max(2000);
 const name = z.string().trim().min(1).max(60);
 const effect = z.enum(['read', 'change', 'run', 'erase']);
 const code = z.string().max(200_000);
 const most = 500_000;
+const password = z.object({ password: z.string().max(200) });
 
 /** The pages know four kinds, and show every other as the nearest one that is not less. */
 const shown: Record<Effect, ToolEffect> = {
@@ -70,19 +74,14 @@ type Work = (at: {
 }) => Promise<unknown>;
 
 /**
- * The pages for the person, for a browser on this computer only. Whoever opens them can use every
- * account and run code, so each start has a new key, which is in the address it gives back.
+ * The pages for the person, for a browser on this computer only. Whoever is in can use every
+ * account and run code, so nothing is there without the password.
  */
 export async function openPages(options: PagesOptions) {
   const { home, port, onProblem } = options;
   const site = options.site ?? fileURLToPath(new URL('./site/', import.meta.url));
-  const secret = randomBytes(32).toString('base64url');
   const routes = work(options);
   let own = port;
-  const isIn = (given: string | undefined | null) => {
-    const [one, other] = [Buffer.from(given ?? ''), Buffer.from(secret)];
-    return one.length === other.length && timingSafeEqual(one, other);
-  };
 
   const respond = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
@@ -95,11 +94,6 @@ export async function openPages(options: PagesOptions) {
     const cookie = `netro_gateway_${own}`;
 
     if (request.method === 'GET') {
-      if (pathname === '/open') {
-        if (!isIn(query.get('key'))) return plain(403);
-        const set = `${cookie}=${secret}; HttpOnly; SameSite=Strict; Path=/`;
-        return new Response(null, { status: 303, headers: { Location: '/', 'Set-Cookie': set } });
-      }
       // It comes from another website, so without the cookie. Its one-time value is enough.
       if (pathname === '/api/oauth/callback') return routes.finish(query);
       const file =
@@ -111,32 +105,29 @@ export async function openPages(options: PagesOptions) {
       }
     }
 
-    const given = (request.headers.get('cookie') ?? '')
-      .split('; ')
-      .find((one) => one.startsWith(`${cookie}=`));
-    if (!isIn(given?.slice(cookie.length + 1))) {
-      const message = 'Open the address that Netro Gateway showed when it started.';
-      return Response.json({ message }, { status: 401 });
-    }
-    for (const [method, pattern, run] of routes.all) {
-      const found = method === request.method && pattern.exec(pathname);
-      if (!found) continue;
-      try {
+    const token = readCookie(request.headers.get('cookie'), cookie);
+    try {
+      if (pathname.startsWith('/api/auth')) {
+        return await door(home.owner, `${request.method} ${pathname}`, request, cookie, token);
+      }
+      const session = await home.owner.sessions.find(token);
+      if (!session || session.mustChange) return refuse(401, 'Sign in first.');
+      for (const [method, pattern, run] of routes.all) {
+        const found = method === request.method && pattern.exec(pathname);
+        if (!found) continue;
         const body = await bodyOf(request);
         await home.refresh();
         const id = decodeURIComponent(found[1] ?? '');
         const result = await run({ id, query, body, host, signal: request.signal });
         return Response.json(result ?? {});
-      } catch (error) {
-        const known = messageOf(error);
-        if (known === undefined) onProblem(error instanceof Error ? error.message : String(error));
-        return Response.json(
-          { message: known ?? 'Something went wrong.' },
-          { status: known === undefined ? 500 : 400 },
-        );
       }
+    } catch (error) {
+      const known = messageOf(error);
+      if (known !== undefined) return refuse(400, known);
+      onProblem(error instanceof Error ? error.message : String(error));
+      return refuse(500, 'Something went wrong.');
     }
-    return Response.json({ message: 'There is nothing here.' }, { status: 404 });
+    return refuse(404, 'There is nothing here.');
   };
 
   const server = createServer((request, response) => {
@@ -166,7 +157,7 @@ export async function openPages(options: PagesOptions) {
   });
   own = (server.address() as AddressInfo).port;
   return {
-    url: `http://127.0.0.1:${own}/open?key=${secret}`,
+    url: `http://127.0.0.1:${own}`,
     close: async () => {
       const closed = new Promise<void>((resolve) => server.close(() => resolve()));
       server.closeAllConnections();
@@ -175,6 +166,57 @@ export async function openPages(options: PagesOptions) {
   };
 }
 
+/** Signing in, which is all that works without being signed in. */
+async function door(
+  owner: Owner,
+  asked: string,
+  request: Request,
+  cookie: string,
+  token: string,
+): Promise<Response> {
+  // Always without `Secure`, because the pages are only on this computer.
+  const enter = (token: string) =>
+    Response.json({}, { headers: { 'Set-Cookie': writeCookie(cookie, token, false) } });
+  switch (asked) {
+    case 'GET /api/auth': {
+      const session = await owner.sessions.find(token);
+      const state: SignInState = {
+        signedIn: session !== undefined,
+        mustChange: session?.mustChange === true,
+      };
+      if (!session && !(await owner.hasPassword())) {
+        state.hint =
+          'First time here? The password is in the window where Netro Gateway started. You then choose your own.';
+      }
+      return Response.json(state);
+    }
+    case 'POST /api/auth/sign-in': {
+      const result = await owner.signIn(password.parse(await bodyOf(request)).password);
+      if (result.ok) return enter(result.token);
+      const { refused, retryAfter } = result;
+      if (retryAfter === undefined) return refuse(401, refused);
+      return refuse(429, refused, { 'Retry-After': `${retryAfter}` });
+    }
+    case 'POST /api/auth/sign-out':
+      await owner.sessions.end(token);
+      return enter('');
+    /** Only for the first password. A forgotten one is reset from the command line. */
+    case 'POST /api/auth/password': {
+      const wanted = password.parse(await bodyOf(request)).password;
+      const session = await owner.sessions.find(token);
+      if (!session?.mustChange || (await owner.hasPassword())) {
+        return refuse(403, 'The first password has already been changed.');
+      }
+      await owner.setPassword(wanted);
+      return enter(await owner.newSession());
+    }
+    default:
+      return refuse(404, 'There is nothing here.');
+  }
+}
+
+const refuse = (status: number, message: string, headers: Record<string, string> = {}) =>
+  Response.json({ message }, { status, headers });
 const plain = (status: number) => new Response('This is not allowed here.', { status });
 
 function messageOf(error: unknown): string | undefined {

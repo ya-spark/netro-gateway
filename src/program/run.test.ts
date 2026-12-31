@@ -53,7 +53,7 @@ const start = async () => {
       signal: stop.signal,
     }),
   );
-  await expect.poll(() => log.join('\n')).toContain('/open?key=');
+  await expect.poll(() => log.join('\n')).toContain('Your pages');
   return { url: /http\S+\/mcp/.exec(log.join('\n'))![0], log };
 };
 const enter = (url: string, key: string) =>
@@ -129,6 +129,34 @@ test('what does not work is not kept', async () => {
   await expect(type('tools')).rejects.toThrow('Nothing is connected');
   const keep = await keepInFolder(folder);
   expect(await keep.names('gone')).toEqual([]);
+});
+
+test('a new password signs everyone out of the pages', async () => {
+  const { log } = await start();
+  const pages = /pages, on this computer: (\S+)/.exec(log.join('\n'))![1]!;
+  await expect.poll(() => log.join('\n')).toContain('with the password');
+  const first = /with the password (\S+)/.exec(log.join('\n'))![1]!;
+  const post = (path: string, password: string, cookie = '') =>
+    fetch(`${pages}/api/auth/${path}`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ password }),
+    });
+  const cookieOf = (answer: Response) => answer.headers.get('set-cookie')!.split(';')[0]!;
+  const chosen = await post('password', 'my own password', cookieOf(await post('sign-in', first)));
+  const look = async () =>
+    (await fetch(`${pages}/api/gateways`, { headers: { Cookie: cookieOf(chosen) } })).status;
+  expect(await look()).toBe(200);
+
+  terminal.secret = async () => 'short';
+  await expect(type('reset-password')).rejects.toThrow('at least 8');
+  terminal.secret = async () => 'another password';
+  expect(await type('reset-password')).toContain('changed');
+  expect(await look()).toBe(401);
+  expect((await post('sign-in', 'my own password')).status).toBe(401);
+  expect((await post('sign-in', 'another password')).status).toBe(200);
+  // From now on, nothing shows a first password.
+  expect((await start()).log.join('\n')).not.toContain('with the password');
 });
 
 test('mistakes are said in plain words', async () => {

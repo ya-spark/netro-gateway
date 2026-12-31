@@ -7,6 +7,7 @@ import { PythonTools } from '../python/tools.js';
 import type { Service } from '../services.js';
 import { type Keep, SignIns } from '../sign-ins.js';
 import { Book, keepInFolder, type Setup } from './folder.js';
+import { Owner } from './owner.js';
 
 export interface HomeOptions {
   folder: string;
@@ -19,6 +20,7 @@ export interface HomeOptions {
 export class Home {
   readonly signIns: SignIns;
   readonly keys: AppKeys;
+  readonly owner: Owner;
   readonly gateways: Gateways;
   private mine: Service[] = [];
   private seen: Map<string, string> | undefined;
@@ -32,6 +34,7 @@ export class Home {
     const services = () => this.services();
     this.signIns = new SignIns({ keep, services, name: 'Netro Gateway' });
     this.keys = new AppKeys(keep);
+    this.owner = new Owner(keep);
     this.gateways = new Gateways({
       services,
       signIns: this.signIns,

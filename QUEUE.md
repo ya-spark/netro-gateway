@@ -41,6 +41,7 @@ Everything the Gateways page does now, as a library any product can use.
 | [G17 A program of its own](docs/specs/G17-a-program-of-its-own.md) | Runs without any product, so that other agents can connect to it | netro-gateway | G16 | Done |
 | [G18 The same pages everywhere](docs/specs/G18-the-same-pages-everywhere.md) | One set of pages for accounts, tools and agents, for the program and for NetroBot | netro-gateway, netrobot | G17 | Done |
 | [G19 Your own tools in Python](docs/specs/G19-your-own-tools-in-python.md) | Write a tool on the pages, test it and deploy it to a gateway | netro-gateway, netrobot | G18 | Done |
+| [G20 Signing in to the pages](docs/specs/G20-signing-in-to-the-pages.md) | The program has a user with a password, with the same sign-in code as NetroBot | netro-gateway, netrobot | G18 | Done |
 
 ## Later
 
