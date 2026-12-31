@@ -124,6 +124,57 @@ export function CustomTool(props: {
       <p className="quiet">{words.customNote}</p>
       <p className="notice">{words.customWarning}</p>
       {!all.hasPython && <p className="notice">{words.noPython}</p>}
+      <div className="card">
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={() => {
+            // The name and the code have to be there, as for saving.
+            const form = document.getElementById('custom-tool') as HTMLFormElement;
+            if (form.reportValidity()) deploy();
+          }}
+        >
+          {tool?.isLive ? words.deployAgain : words.deploy}
+        </button>
+        <button type="submit" form="custom-tool" className="second" disabled={busy}>
+          {words.saveDraft}
+        </button>
+        {tool?.isLive && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              act(async () => {
+                await call(`${path}/withdraw`, 'POST');
+                await all.reload();
+              })
+            }
+          >
+            {words.withdraw}
+          </button>
+        )}
+        {tool && (
+          <button
+            type="button"
+            className="danger"
+            disabled={busy}
+            onClick={() => {
+              if (!confirm(words.confirmDelete(tool.name))) return;
+              act(async () => {
+                await call(path, 'DELETE');
+                location.hash = at(gateway.id);
+                await all.reload();
+              });
+            }}
+          >
+            {words.forget}
+          </button>
+        )}
+        {isUnsaved && !done && <span className="quiet">{words.unsaved}</span>}
+        {done && <span role="status">{done}</span>}
+        <Problem text={problem} />
+      </div>
       <form
         id="custom-tool"
         className="split"
@@ -208,57 +259,6 @@ export function CustomTool(props: {
           {tested ? <Result tested={tested} /> : <p className="quiet">{words.noOutput}</p>}
         </div>
       </form>
-      <div className="card">
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={() => {
-            // The name and the code have to be there, as for saving.
-            const form = document.getElementById('custom-tool') as HTMLFormElement;
-            if (form.reportValidity()) deploy();
-          }}
-        >
-          {tool?.isLive ? words.deployAgain : words.deploy}
-        </button>
-        <button type="submit" form="custom-tool" className="second" disabled={busy}>
-          {words.saveDraft}
-        </button>
-        {tool?.isLive && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              act(async () => {
-                await call(`${path}/withdraw`, 'POST');
-                await all.reload();
-              })
-            }
-          >
-            {words.withdraw}
-          </button>
-        )}
-        {tool && (
-          <button
-            type="button"
-            className="danger"
-            disabled={busy}
-            onClick={() => {
-              if (!confirm(words.confirmDelete(tool.name))) return;
-              act(async () => {
-                await call(path, 'DELETE');
-                location.hash = at(gateway.id);
-                await all.reload();
-              });
-            }}
-          >
-            {words.forget}
-          </button>
-        )}
-        {isUnsaved && !done && <span className="quiet">{words.unsaved}</span>}
-        {done && <span role="status">{done}</span>}
-        <Problem text={problem} />
-      </div>
     </section>
   );
 }
